@@ -130,8 +130,8 @@ body.ready .hero-side{opacity:1}
 .series{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}
 .serie{display:block}
 .serie-media{aspect-ratio:3/4;overflow:hidden;border-radius:2px;background:var(--ink-2)}
-.serie-media img{width:100%;height:100%;object-fit:cover;transition:transform 1.2s var(--ease), opacity .4s}
-.serie:hover .serie-media img{transform:scale(1.05)}
+.serie-media img{width:100%;height:100%;object-fit:cover;transform:translate3d(var(--px,0px),var(--py,0px),0) scale(var(--ps,1));transition:transform .9s var(--ease), opacity .4s}
+.serie:hover .serie-media img{--ps:1.08}
 .series:hover .serie:not(:hover) .serie-media img{opacity:.55}
 .serie-meta{display:flex;align-items:baseline;gap:12px;padding-top:14px;border-top:1px solid var(--line);margin-top:14px}
 .serie-n{font-family:var(--mono);font-size:11px;color:var(--muted)}
@@ -157,8 +157,8 @@ body.ready .hero-side{opacity:1}
   clip-path:inset(100% 0 0 0);transition:clip-path 1.1s var(--ease);transition-delay:var(--d,0s)}
 .grid .shot.in .frame{clip-path:inset(0 0 0 0)}
 .grid .shot img{width:100%;height:auto;transform:scale(1.1);transition:transform 1.4s var(--ease);transition-delay:var(--d,0s)}
-.grid .shot.in img{transform:scale(1)}
-.grid .shot:hover img{transform:scale(1.03);transition-delay:0s}
+.grid .shot.in img{transform:translate3d(var(--px,0px),var(--py,0px),0) scale(var(--ps,1))}
+.grid .shot.in:hover img{--ps:1.06;transition:transform .8s var(--ease)}
 .shot figcaption{padding-top:8px;font-size:12px;color:var(--muted)}
 .others{border-top:1px solid var(--line)}
 .others .serie-media{aspect-ratio:4/5}
@@ -302,8 +302,43 @@ body:not(.music-on) .mp-list button.on .eq i{animation:none;height:4px}
 
 /* grille de points en fond (même motif que le site Jolagreen, dans les tons du portfolio) */
 .dots{position:fixed;inset:0;pointer-events:none;z-index:0;
-  background-image:radial-gradient(circle, rgba(255,77,90,.16) 1px, transparent 1.4px);
+  background-image:radial-gradient(circle, rgba(255,77,90,.34) 1.2px, transparent 1.7px);
   background-size:22px 22px;
-  mask-image:radial-gradient(ellipse at 50% 40%, #000 30%, transparent 85%);
-  -webkit-mask-image:radial-gradient(ellipse at 50% 40%, #000 30%, transparent 85%)}
+  mask-image:radial-gradient(ellipse at 50% 45%, #000 45%, transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 45%, #000 45%, transparent 100%)}
 main,.foot{position:relative;z-index:1}
+
+/* ============ ANIMATIONS ============ */
+/* 1. projecteur : les points s'illuminent autour du curseur */
+.dots-glow{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:0;transition:opacity .5s ease;
+  background-image:radial-gradient(circle, rgba(255,120,130,.95) 1.3px, transparent 1.9px);background-size:22px 22px;
+  -webkit-mask-image:radial-gradient(circle 190px at var(--mx,-999px) var(--my,-999px), #000 0%, rgba(0,0,0,.35) 45%, transparent 100%);
+  mask-image:radial-gradient(circle 190px at var(--mx,-999px) var(--my,-999px), #000 0%, rgba(0,0,0,.35) 45%, transparent 100%)}
+body.glow-on .dots-glow{opacity:1}
+
+/* 2. nom en police variable : les lettres respirent sous le curseur */
+.hero-name .ch{will-change:font-variation-settings}
+
+/* 3. titres qui se décodent */
+.scr{color:var(--accent-2)}
+
+/* 4. transition entre les pages */
+.pt{position:fixed;inset:0;z-index:300;pointer-events:none;background:var(--ink);transform:translateY(100%);
+  transition:transform .6s cubic-bezier(.77,0,.18,1);display:flex;align-items:flex-end;padding:0 var(--gutter) clamp(40px,8vh,80px)}
+.pt::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--accent)}
+.pt-label{font-family:var(--display);font-weight:800;font-stretch:125%;font-variation-settings:"wdth" 125;text-transform:uppercase;
+  font-size:clamp(44px,10vw,160px);line-height:.9;letter-spacing:-.02em;opacity:0;transform:translateY(30px);transition:opacity .4s ease .2s, transform .6s var(--ease) .15s}
+.pt.cover{transform:none;pointer-events:auto}
+.pt.cover .pt-label{opacity:1;transform:none}
+html.pt-enter .pt{transform:none;transition:none}
+html.pt-enter .pt .pt-label{opacity:1;transform:none;transition:none}
+.pt.leave{transform:translateY(-100%)}
+.pt.leave .pt-label{opacity:0;transition:opacity .25s ease}
+
+/* 5. images en profondeur : reflet qui suit le curseur */
+.serie-media,.grid .shot .frame{position:relative}
+.serie-media::after,.grid .shot .frame::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s ease;
+  background:radial-gradient(circle 160px at var(--gx,50%) var(--gy,50%), rgba(255,255,255,.16), transparent 70%)}
+.serie:hover .serie-media::after,.grid .shot:hover .frame::after{opacity:1}
+
+@media (prefers-reduced-motion:reduce){ .dots-glow,.pt{display:none} }
