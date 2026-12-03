@@ -26,7 +26,7 @@ em{font-style:normal}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* typo commune */
-.wide,.hero-name,.sec-title,.hs-title,.gal-title,.contact-title,.ld-name,.stats b,.serie-title,.hero-count b{
+.wide,.hero-name,.sec-title,.hs-title,.gal-title,.contact-title,.ld-name,.serie-title,.hero-count b{
   font-family:var(--display);font-weight:800;font-stretch:125%;font-variation-settings:"wdth" 125;text-transform:uppercase;letter-spacing:-.02em}
 .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--accent-2)}
 
@@ -170,9 +170,6 @@ body.ready .hero-side{opacity:1}
 .about-text p{font-size:clamp(22px,2.6vw,36px);line-height:1.25;letter-spacing:-.01em;margin-bottom:.7em;max-width:30ch}
 .about-text .aw{opacity:.18;transition:opacity .45s ease}
 .about-text .aw.lit{opacity:1}
-.stats{display:flex;gap:clamp(32px,6vw,80px);margin-top:36px;padding-top:24px;border-top:1px solid var(--line)}
-.stats b{display:block;font-size:clamp(30px,3.6vw,52px);line-height:1}
-.stats small{font-size:12px;color:var(--muted)}
 
 /* ---------- contact ---------- */
 .contact{border-top:1px solid var(--line)}

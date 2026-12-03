@@ -18,7 +18,6 @@ const store = {
 const galleries = S.galleries
   .map(g => ({ ...g, photos: (P[g.id] || []).filter(p => p && p.src) }))
   .filter(g => g.photos.length);
-const totalPhotos = galleries.reduce((a, g) => a + g.photos.length, 0);
 const allPhotos = galleries.flatMap(g => g.photos);
 const heroPics = (() => {
   const pick = (S.hero || []).map(src => allPhotos.find(p => p.src === src)).filter(Boolean);
@@ -368,8 +367,6 @@ if (HOME) {
   scrollFx.push(() => { const lim = innerHeight * .75; words.forEach(w => w.classList.toggle('lit', w.getBoundingClientRect().top < lim)); });
   const aboutImg = $('#about-img');
   if (S.aboutPhoto) aboutImg.src = S.aboutPhoto; else aboutImg.closest('figure').remove();
-  $('#st-photos').dataset.count = totalPhotos;
-  $('#st-series').dataset.count = galleries.length;
 
   /* ---------- contact ---------- */
   (() => {
