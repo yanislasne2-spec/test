@@ -129,6 +129,7 @@ function runLoader() {
     requestAnimationFrame(() => document.body.classList.add('ready'));
     startHero();
   };
+  if (loader && document.documentElement.classList.contains('pt-enter')) { clearTimeout(window.__ylFailsafe); loader.remove(); ready(); return; }
   if (!loader) { ready(); return; }
   let again = false;
   try { again = sessionStorage.getItem('yl:loaded') === '1'; sessionStorage.setItem('yl:loaded', '1'); } catch (e) {}
@@ -448,10 +449,143 @@ setTimeout(() => $$('.reveal:not(.in), .shot:not(.in), .contact-title:not(.in)')
   $$('main > section, .gal-page').forEach(el => secIO.observe(el));
 })();
 
+/* ================= 5 ANIMATIONS ================= */
+let scrWatch = () => {};
+const fineP = matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+/* 1. projecteur : la grille de points s'illumine autour du curseur (ou du doigt) */
+(() => {
+  if (reduce) return;
+  const root = document.documentElement;
+  let x = -999, y = -999, tx = -999, ty = -999, raf = 0, idle = 0;
+  const loop = () => {
+    x += (tx - x) * .18; y += (ty - y) * .18;
+    root.style.setProperty('--mx', x.toFixed(1) + 'px'); root.style.setProperty('--my', y.toFixed(1) + 'px');
+    raf = Math.abs(tx - x) + Math.abs(ty - y) > .5 ? requestAnimationFrame(loop) : 0;
+  };
+  const move = (cx, cy) => {
+    if (x < -900) { x = cx; y = cy; }
+    tx = cx; ty = cy; document.body.classList.add('glow-on');
+    clearTimeout(idle); if (!fineP) idle = setTimeout(() => document.body.classList.remove('glow-on'), 1200);
+    if (!raf) raf = requestAnimationFrame(loop);
+  };
+  addEventListener('pointermove', e => move(e.clientX, e.clientY), { passive: true });
+  addEventListener('pointerdown', e => move(e.clientX, e.clientY), { passive: true });
+  document.addEventListener('pointerleave', () => document.body.classList.remove('glow-on'));
+})();
+
+/* 2. nom en police variable : chaque lettre s'affine et s'élargit selon la distance au curseur */
+(() => {
+  const hero = $('#hero'), chars = $$('.hero-name .ch');
+  if (!hero || !chars.length || reduce) return;
+  const st = chars.map(() => ({ w: 800, d: 125, tw: 800, td: 125 }));
+  let mx = null, my = null, raf = 0;
+  const loop = () => {
+    let moving = false;
+    chars.forEach((c, i) => {
+      const s = st[i];
+      if (mx == null) { s.tw = 800; s.td = 125; }
+      else {
+        const r = c.getBoundingClientRect(), dx = r.left + r.width / 2 - mx, dy = r.top + r.height / 2 - my;
+        const k = Math.max(0, 1 - Math.hypot(dx, dy) / 340);
+        s.tw = 800 - k * 600; s.td = 125 - k * 45;
+      }
+      s.w += (s.tw - s.w) * .16; s.d += (s.td - s.d) * .16;
+      if (Math.abs(s.tw - s.w) > .5 || Math.abs(s.td - s.d) > .2) moving = true;
+      c.style.fontVariationSettings = `"wght" ${s.w.toFixed(0)}, "wdth" ${s.d.toFixed(1)}`;
+    });
+    raf = moving ? requestAnimationFrame(loop) : 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  if (fineP) {
+    hero.addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; kick(); });
+    hero.addEventListener('pointerleave', () => { mx = my = null; kick(); });
+  } else { // écran tactile : une vague traverse le nom de temps en temps
+    const wave = () => {
+      const r = $('.hero-name').getBoundingClientRect(), t0 = performance.now();
+      const run = now => { const p = (now - t0) / 1600; if (p > 1) { mx = my = null; kick(); return; }
+        mx = r.left - 200 + p * (r.width + 400); my = r.top + r.height / 2; kick(); requestAnimationFrame(run); };
+      requestAnimationFrame(run);
+    };
+    setTimeout(wave, 2200); setInterval(() => { if (scrollY < innerHeight * .5) wave(); }, 9000);
+  }
+})();
+
+/* 3. titres qui se décodent lettre par lettre à leur apparition */
+(() => {
+  if (reduce) return;
+  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/&%';
+  const scramble = el => {
+    const final = el.textContent, n = final.length, t0 = performance.now(), dur = 650 + n * 45;
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur), done = Math.floor(p * n);
+      el.innerHTML = [...final].map((ch, i) => i < done || ch === ' ' ? esc(ch)
+        : `<span class="scr">${GLYPHS[(Math.random() * GLYPHS.length) | 0]}</span>`).join('');
+      if (p < 1) requestAnimationFrame(step); else el.textContent = final;
+    };
+    requestAnimationFrame(step);
+  };
+  const sio = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { scramble(en.target); sio.unobserve(en.target); } }), { threshold: .6 });
+  const watch = () => $$('.sec-title:not([data-scr]), .hs-title:not([data-scr]), .gal-title:not([data-scr])').forEach(el => { el.dataset.scr = '1'; sio.observe(el); });
+  watch(); scrWatch = watch; addEventListener('hashchange', () => setTimeout(watch, 50));
+})();
+
+/* 4. transition entre les pages : un rideau monte avec le nom de la destination */
+(() => {
+  const pt = $('#pt'), label = $('#pt-label'), root = document.documentElement;
+  if (!pt || reduce) { root.classList.remove('pt-enter'); return; }
+  try { const l = sessionStorage.getItem('yl:pt'); if (l) label.textContent = l; sessionStorage.removeItem('yl:pt'); } catch (e) {}
+  const reveal = () => {
+    if (!root.classList.contains('pt-enter') && !pt.classList.contains('cover')) return;
+    pt.classList.add('cover'); root.classList.remove('pt-enter'); void pt.offsetWidth;
+    setTimeout(() => { pt.classList.add('leave'); setTimeout(() => { pt.classList.remove('cover', 'leave'); }, 650); }, 120);
+  };
+  if (root.classList.contains('pt-enter')) requestAnimationFrame(reveal);
+  addEventListener('pageshow', e => { if (e.persisted) { pt.classList.remove('cover', 'leave'); root.classList.remove('pt-enter'); } });
+  const nameFor = url => {
+    if (/galerie\.html$/.test(url.pathname)) { const g = galleries.find(x => x.id === decodeURIComponent(url.hash.slice(1))) || galleries[0]; return g ? g.title : ''; }
+    return S.name;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || !/\.html$|\/$/.test(url.pathname)) return;
+    const samePage = url.pathname === location.pathname || (/\/(index\.html)?$/.test(url.pathname) && /\/(index\.html)?$/.test(location.pathname));
+    if (samePage && (HOME || url.hash === location.hash)) return; // simple ancre sur l'accueil : défilement normal
+    e.preventDefault();
+    label.textContent = nameFor(url);
+    pt.classList.remove('leave'); pt.classList.add('cover');
+    sound.swipe(1);
+    setTimeout(() => {
+      if (samePage) { location.hash = url.hash; setTimeout(reveal, 80); }
+      else { try { sessionStorage.setItem('yl:pt', label.textContent); } catch (err) {} location.href = url.href; }
+    }, 620);
+  });
+})();
+
+/* 5. images en profondeur : la photo glisse à l'opposé du curseur, avec un reflet */
+(() => {
+  if (!fineP || reduce) return;
+  document.addEventListener('pointermove', e => {
+    const box = e.target.closest && e.target.closest('.serie-media, .grid .shot .frame');
+    if (!box) return;
+    const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    const img = box.querySelector('img'); if (!img) return;
+    img.style.setProperty('--px', ((.5 - x) * 16).toFixed(1) + 'px'); img.style.setProperty('--py', ((.5 - y) * 16).toFixed(1) + 'px');
+    box.style.setProperty('--gx', (x * 100).toFixed(1) + '%'); box.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
+  }, { passive: true });
+  document.addEventListener('pointerout', e => {
+    const box = e.target.closest && e.target.closest('.serie-media, .grid .shot .frame');
+    if (box && !box.contains(e.relatedTarget)) { const img = box.querySelector('img'); if (img) { img.style.removeProperty('--px'); img.style.removeProperty('--py'); } }
+  });
+})();
+
 /* ================= INIT ================= */
 renderGallery();
 renderSeries();
 observe();
+scrWatch();
 addEventListener('hashchange', () => { renderGallery(); renderSeries(); observe(); scrollTo(0, 0); });
 runLoader();
 queueScroll();
