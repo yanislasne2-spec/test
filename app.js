@@ -363,8 +363,6 @@ if (HOME) {
 
   /* ---------- à propos ---------- */
   $('#about-text').innerHTML = (S.about || []).map(p => `<p>${esc(p).split(/(\s+)/).map(w => /^\s+$/.test(w) || !w ? w : `<span class="aw">${w}</span>`).join('')}</p>`).join('');
-  const words = $$('#about-text .aw');
-  scrollFx.push(() => { const lim = innerHeight * .75; words.forEach(w => w.classList.toggle('lit', w.getBoundingClientRect().top < lim)); });
   const aboutImg = $('#about-img');
   if (S.aboutPhoto) aboutImg.src = S.aboutPhoto; else aboutImg.closest('figure').remove();
 
@@ -572,12 +570,32 @@ const fineP = matchMedia('(hover: hover) and (pointer: fine)').matches;
   });
 })();
 
+/* ================= TEXTES EN MODE KARAOKÉ =================
+   Les mots s'allument un par un au fil du scroll, comme les paroles dans Apple Music. */
+let kWords = [];
+function karaoke() {
+  $$('.sec-desc, .gal-intro, .contact-sub').forEach(el => {
+    if (el.dataset.k || el.querySelector('.aw')) return;
+    el.dataset.k = '1';
+    el.innerHTML = esc(el.textContent.trim()).split(/(\s+)/).map(w => /^\s+$/.test(w) || !w ? w : `<span class="aw">${w}</span>`).join('');
+  });
+  // l'intro d'une série est visible dès l'arrivée : ses mots s'allument en cascade
+  $$('.gal-intro .aw').forEach((w, i) => { w.style.transitionDelay = (300 + i * 45) + 'ms'; });
+  kWords = $$('.aw');
+  setTimeout(queueScroll, 60);
+}
+scrollFx.push(() => {
+  const lim = innerHeight * .8;
+  kWords.forEach(w => w.classList.toggle('lit', w.getBoundingClientRect().top < lim));
+});
+
 /* ================= INIT ================= */
 renderGallery();
 renderSeries();
 observe();
 scrWatch();
-addEventListener('hashchange', () => { renderGallery(); renderSeries(); observe(); scrollTo(0, 0); });
+karaoke();
+addEventListener('hashchange', () => { renderGallery(); renderSeries(); observe(); karaoke(); scrollTo(0, 0); });
 runLoader();
 queueScroll();
 
