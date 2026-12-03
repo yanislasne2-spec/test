@@ -292,3 +292,57 @@ tr.done .check::after { border-color: var(--bg); }
 }
 .toast[hidden] { display: none; }
 @keyframes tin { from { transform: translate(-50%, -16px); opacity: 0; } }
+
+/* ---------- Notes ---------- */
+.note {
+  display: block; width: 100%; margin-top: 12px; border: 0; border-radius: var(--r); background: var(--card); padding: 14px 16px;
+  font-size: 16px; line-height: 1.4; resize: none; outline: none;
+}
+.note::placeholder { color: var(--fg2); }
+@media (prefers-color-scheme: dark) { .sheet .note { background: #2C2C2E; } }
+
+/* ---------- Barres de progression & objectifs ---------- */
+.bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; background: var(--fg); border-radius: 3px; transition: width .4s ease; }
+.row.goal { align-items: center; }
+.row.goal .bar { margin-top: 9px; }
+.goal-block { margin-top: 14px; padding-top: 14px; border-top: .5px solid var(--sep); }
+.goal-top { display: flex; justify-content: space-between; font-size: 15px; color: var(--fg2); }
+.goal-top b { color: var(--fg); }
+.goal-eta { font-size: 13px; color: var(--fg2); margin-top: 8px; }
+.stat b small { white-space: nowrap; }
+
+/* ---------- Course ---------- */
+.run-clock { font-size: 76px; font-weight: 300; letter-spacing: -.03em; text-align: center; margin: 48px 0 6px; font-variant-numeric: tabular-nums; }
+.run-lap { text-align: center; color: var(--fg2); font-size: 17px; min-height: 22px; }
+.run-ctrl { display: flex; justify-content: space-between; align-items: center; margin: 36px 4px 24px; }
+.circle {
+  width: 84px; height: 84px; border-radius: 50%; background: var(--card); font-size: 16px; font-weight: 500;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px var(--card); transition: transform .12s;
+}
+.circle.main { background: var(--fg); color: var(--bg); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px var(--fg); font-weight: 600; }
+.circle:active { transform: scale(.94); }
+.paused-tag { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--fg2); font-weight: 600; }
+.ring-wrap { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 18px auto 6px; }
+.ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--fill); stroke-width: 12; }
+.ring-fg { fill: none; stroke: var(--fg); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset .1s linear; }
+.ring-wrap:not(.work) .ring-fg { opacity: .45; }
+.ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.phase-label { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--fg2); }
+.ring-wrap.work .phase-label { color: var(--fg); }
+.ring-time { font-size: 64px; font-weight: 300; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ring-wrap.work .ring-time { font-weight: 600; }
+.ring-next { font-size: 14px; color: var(--fg2); margin-top: 4px; }
+.run-total { text-align: center; color: var(--fg2); font-size: 17px; }
+.run-total b { color: var(--fg); font-weight: 600; }
+
+/* ---------- Disques ---------- */
+.plates { padding: 22px 0 4px; }
+.barbell { display: flex; align-items: center; height: 120px; gap: 3px; padding: 0 12px; }
+.sleeve { width: 60px; height: 12px; background: var(--fg3); border-radius: 3px; flex: none; }
+.plate { width: 22px; background: var(--fg); border-radius: 4px; display: flex; align-items: center; justify-content: center; flex: none; }
+.plate i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--bg); writing-mode: vertical-rl; transform: rotate(180deg); }
+.collar { width: 10px; height: 24px; background: var(--fg2); border-radius: 2px; flex: none; }
+.plates-txt { text-align: center; font-size: 17px; margin: 14px 0 0; }
+.row input[type="date"] { color: var(--fg); }
