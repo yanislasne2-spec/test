@@ -54,12 +54,10 @@ python3 -m http.server 8000
 Petits sons d'interface synthétisés (style épuré, façon Apple) dans `app.js` : tap au clic, souffle très léger
 au survol, ouverture / fermeture (lightbox, playlist), glissement entre photos, cran de « molette »
 à chaque photo de la sélection, cran doux quand une section arrive à l'écran.
-Activés par défaut, coupés avec le bouton 🔊 en haut à droite (indépendant de la playlist).
+Activés par défaut, coupés avec le bouton 🔊 en haut à droite.
 
-## Playlist (type beats)
+## Playlist
 
-Bouton à barres animées en haut à droite : 5 instrus trap originales dans l'esprit de Future et Young Thug
-(Flûte de minuit, Bounce, Piano sombre, Guitare d'Atlanta, Cloches), composées et jouées en direct par
-`ambiance.js` (Web Audio : 808 avec glides, rafales de charleston, clap, flûte/cloches/piano/guitare ; aucun fichier audio).
-Ouvrir la playlist lance le son ; morceau suivant toutes les 3 minutes ; volume et morceau mémorisés.
-Les navigateurs interdisent la lecture automatique : la musique reprend au premier clic si elle était active.
+Bouton à barres en haut à droite : il ouvre le lecteur officiel de la playlist dont le lien est dans
+`config.js` (`music`, Spotify, Deezer ou Apple Music). La musique continue quand on ferme le panneau.
+Pour changer de playlist, remplace le lien ; vide = pas de bouton playlist.
