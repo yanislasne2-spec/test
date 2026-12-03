@@ -11,7 +11,7 @@ window.SITE = {
   instagram: 'yanis_lsn',  // sans le @
   aboutPhoto: 'photos/moi-travail.jpg', // photo de la section « À propos » (vide = pas de photo)
   // Vraie musique dans la playlist : colle le lien d'une playlist Spotify, Deezer ou Apple Music
-  // (ex. 'https://open.spotify.com/playlist/xxxx'). Vide = seulement les instrus.
+  // (ex. 'https://open.spotify.com/playlist/xxxx'). Vide = pas de bouton playlist.
   music: 'https://open.spotify.com/playlist/00U8s2c6oqhf8cVEhZKtRO', // « BEST ATLANTA RAP » : Young Thug, Future, Lil Baby, Gunna…
   contactPhoto: 'photos/moi.jpg', // photo de toi dans la section Contact (vide = pas de photo)
 
