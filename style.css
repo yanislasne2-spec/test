@@ -299,3 +299,11 @@ body:not(.music-on) .mp-list button.on .eq i{animation:none;height:4px}
   .contact-photo{order:0}
   .contact-title{font-size:clamp(34px,8.4vw,76px)}
 }
+
+/* grille de points en fond (même motif que le site Jolagreen, dans les tons du portfolio) */
+.dots{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(circle, rgba(255,77,90,.16) 1px, transparent 1.4px);
+  background-size:22px 22px;
+  mask-image:radial-gradient(ellipse at 50% 40%, #000 30%, transparent 85%);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 40%, #000 30%, transparent 85%)}
+main,.foot{position:relative;z-index:1}
