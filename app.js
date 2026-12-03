@@ -590,12 +590,20 @@ scrollFx.push(() => {
 });
 
 /* ================= INIT ================= */
+// Rafraîchir la page ramène toujours tout en haut (pas sur la dernière section visitée)
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+const navType = (performance.getEntriesByType && (performance.getEntriesByType('navigation')[0] || {}).type) || '';
+if (navType === 'reload') {
+  if (HOME && location.hash) history.replaceState(null, '', location.pathname + location.search);
+  scrollTo({ top: 0, left: 0, behavior: 'instant' });
+}
 renderGallery();
 renderSeries();
 observe();
 scrWatch();
 karaoke();
-addEventListener('hashchange', () => { renderGallery(); renderSeries(); observe(); karaoke(); scrollTo(0, 0); });
+// changement de série sur la page galerie (sur l'accueil, une ancre doit juste défiler jusqu'à la section)
+if (!HOME) addEventListener('hashchange', () => { renderGallery(); renderSeries(); observe(); karaoke(); scrollTo(0, 0); });
 runLoader();
 queueScroll();
 
