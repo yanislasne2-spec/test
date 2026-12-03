@@ -26,10 +26,10 @@ Une photo illisible est mise de côté dans `photos-refusees/` sans bloquer les 
 3. (Optionnel) dans `photos.js`, ajoute une `caption` (légende) et un `exif` (ex. `"1/1000 · f/2.8 · ISO 3200"`).
    Le script garde ce que tu as écrit.
 
-Une pellicule « Bientôt » se déverrouille automatiquement dès qu'elle contient au moins une photo.
+Une série n'apparaît sur le site que lorsqu'elle contient au moins une photo.
 Le diaporama plein écran de l'accueil utilise la liste `hero` de `config.js` (sinon les premières photos).
 Dans `photos.js`, le champ `focus` (ex. `"50% 40%"`) règle le cadrage de chaque photo en plein écran.
-Cliquer sur une pellicule ouvre `galerie.html#<id>`, une page dédiée avec toutes les photos du thème.
+Cliquer sur une série ouvre `galerie.html#<id>`, une page dédiée avec toutes les photos de la série.
 
 Conseil : exporte en JPG, environ 2000 px sur le grand côté, qualité 80 : le site reste rapide.
 
@@ -52,8 +52,8 @@ python3 -m http.server 8000
 ## Sound design
 
 Petits sons d'interface synthétisés (style épuré, façon Apple) dans `app.js` : tap au clic, souffle très léger
-au survol, ouverture / fermeture (lightbox, trophées, playlist), glissement entre photos, cran de « molette »
-à chaque photo de la sélection, cran doux quand une section arrive à l'écran, carillons pour les trophées.
+au survol, ouverture / fermeture (lightbox, playlist), glissement entre photos, cran de « molette »
+à chaque photo de la sélection, cran doux quand une section arrive à l'écran.
 Activés par défaut, coupés avec le bouton 🔊 en haut à droite (indépendant de la playlist).
 
 ## Playlist (type beats)
@@ -63,9 +63,3 @@ Bouton à barres animées en haut à droite : 5 instrus trap originales dans l'e
 `ambiance.js` (Web Audio : 808 avec glides, rafales de charleston, clap, flûte/cloches/piano/guitare ; aucun fichier audio).
 Ouvrir la playlist lance le son ; morceau suivant toutes les 3 minutes ; volume et morceau mémorisés.
 Les navigateurs interdisent la lecture automatique : la musique reprend au premier clic si elle était active.
-
-## Gamification
-
-- XP + niveaux (Débutant → Légende) : on en gagne en ouvrant des photos et en débloquant des trophées
-- 12 trophées (🏆 en haut à droite), progression sauvegardée dans le navigateur
-- Secrets : un bouchon d'objectif caché dans le footer, et le code Konami (↑↑↓↓←→←→BA) qui active le mode argentique

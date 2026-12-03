@@ -9,8 +9,8 @@ window.SITE = {
   location: '',            // ex. 'Nantes, France'
   email: 'ylasne.pro@gmail.com',
   instagram: 'yanis_lsn',  // sans le @
-  aboutPhoto: 'photos/moi-travail.jpg', // photo de la section « À propos » (vide = monogramme)
-  contactPhoto: 'photos/moi.jpg', // photo de toi dans la section « On shoote ensemble ? » (vide = pas de photo)
+  aboutPhoto: 'photos/moi-travail.jpg', // photo de la section « À propos » (vide = pas de photo)
+  contactPhoto: 'photos/moi.jpg', // photo de toi dans la section Contact (vide = pas de photo)
 
   // Photos du diaporama plein écran de l'accueil (dans l'ordre, 8 max). Vide = les premières photos.
   hero: [
@@ -43,29 +43,22 @@ window.SITE = {
     "Sport, portraits, concerts, paysages : je cherche l'instant où tout se joue, et la lumière qui le raconte."
   ],
 
-  /* Chaque galerie = une « pellicule ».
-     open: true  → visible même sans photo (affiche des cadres « à venir »)
-     open: false → verrouillée tant que photos.js ne contient aucune photo pour elle.
-     Dès que tu ajoutes des photos, la pellicule se déverrouille toute seule. */
+  /* Les séries (une page chacune). Une série sans photo n'apparaît pas sur le site. */
   galleries: [
     {
-      id: 'sport', roll: '01', title: 'Sport', kicker: 'Basket',
-      accent: '#ff4d5a', open: true, placeholders: 9,
+      id: 'sport', title: 'Sport', kicker: 'Basket',
       intro: "Parquet, projecteurs et concentration. Le jeu vu au plus près des joueurs."
     },
     {
-      id: 'portrait', roll: '02', title: 'Portrait', kicker: 'Visages',
-      accent: '#ff9aa2', open: false,
+      id: 'portrait', title: 'Portrait', kicker: 'Visages',
       intro: "Néons de station-service, allées de parc : des visages et des silhouettes, chacun dans son décor."
     },
     {
-      id: 'concert', roll: '03', title: 'Concerts', kicker: 'Scène',
-      accent: '#e0304a', open: false,
+      id: 'concert', title: 'Concerts', kicker: 'Scène',
       intro: "Projecteurs, fumée et lumières de scène. L'énergie du live, au plus près des artistes."
     },
     {
-      id: 'paysage', roll: '04', title: 'Paysages', kicker: 'Horizons',
-      accent: '#f3c4c4', open: false,
+      id: 'paysage', title: 'Paysages', kicker: 'Horizons',
       intro: "Ruelles blanchies à la chaux, mer turquoise et couchers de soleil."
     }
   ]

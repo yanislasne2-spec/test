@@ -298,7 +298,6 @@ function play() {
   rampMaster(vol, 0.8);
   playing = true; store.set('music-on', true);
   scheduleAdvance(); render();
-  if (window.YL) window.YL.unlock('ambiance');
 }
 function pause(remember = true) {
   if (!ctx || !playing) return;
@@ -318,7 +317,7 @@ function select(i) {
 const hud = $('.hud'), soundBtn = $('#hud-sound');
 if (!hud) return;
 const btn = document.createElement('button');
-btn.className = 'hud-btn music-btn'; btn.id = 'hud-music'; btn.dataset.cursor = 'link';
+btn.className = 'hud-btn music-btn'; btn.id = 'hud-music'; 
 btn.setAttribute('aria-label', 'Playlist'); btn.setAttribute('aria-expanded', 'false');
 btn.innerHTML = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
 hud.insertBefore(btn, soundBtn || null);
