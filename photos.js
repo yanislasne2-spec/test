@@ -84,6 +84,38 @@ window.PHOTOS = /*DATA*/{
       "exif": "",
       "focus": "75% 55%",
       "ratio": 0.667
+    },
+    {
+      "src": "photos/sport/sport-11.jpg",
+      "alt": "",
+      "caption": "",
+      "exif": "",
+      "ratio": 0.667,
+      "focus": "50% 30%"
+    },
+    {
+      "src": "photos/sport/sport-12.jpg",
+      "alt": "",
+      "caption": "",
+      "exif": "",
+      "ratio": 0.667,
+      "focus": "50% 35%"
+    },
+    {
+      "src": "photos/sport/sport-13.jpg",
+      "alt": "",
+      "caption": "",
+      "exif": "",
+      "ratio": 0.667,
+      "focus": "48% 45%"
+    },
+    {
+      "src": "photos/sport/sport-14.jpg",
+      "alt": "",
+      "caption": "",
+      "exif": "",
+      "ratio": 0.667,
+      "focus": "60% 55%"
     }
   ],
   "portrait": [
