@@ -322,10 +322,29 @@ btn.setAttribute('aria-label', 'Playlist'); btn.setAttribute('aria-expanded', 'f
 btn.innerHTML = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
 hud.insertBefore(btn, soundBtn || null);
 
+/* Vraie musique : lecteur officiel (Spotify, Deezer, Apple Music) à partir du lien mis dans config.js */
+function embedUrl(link) {
+  if (!link) return '';
+  let m = /open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track|artist)\/([A-Za-z0-9]+)/.exec(link);
+  if (m) return `https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0`;
+  m = /deezer\.com\/(?:[a-z]{2}\/)?(playlist|album|track)\/(\d+)/.exec(link);
+  if (m) return `https://widget.deezer.com/widget/dark/${m[1]}/${m[2]}`;
+  m = /music\.apple\.com\/(.+)$/.exec(link);
+  if (m) return `https://embed.music.apple.com/${m[1]}`;
+  return '';
+}
+const streamSrc = embedUrl((window.SITE || {}).music);
+let tab = streamSrc ? store.get('music-tab', 'stream') : 'beats';
+
 const panel = document.createElement('div');
 panel.className = 'mp'; panel.id = 'music-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Playlist');
 panel.innerHTML = `
-  <div class="mp-head"><small>Playlist · type beats</small><button class="mp-x" data-cursor="link" aria-label="Fermer">✕</button></div>
+  <div class="mp-head"><small>Playlist</small><button class="mp-x" data-cursor="link" aria-label="Fermer">✕</button></div>
+  ${streamSrc ? `<div class="mp-tabs" role="tablist">
+    <button role="tab" data-tab="stream">Musique</button><button role="tab" data-tab="beats">Instrus</button>
+  </div>
+  <div class="mp-stream"></div>` : ''}
+  <div class="mp-beats">
   <div class="mp-now">
     <button class="mp-play" id="mp-play" data-cursor="link" aria-label="Lecture"></button>
     <div class="mp-meta"><b id="mp-title"></b><span id="mp-sub"></span></div>
@@ -340,7 +359,8 @@ panel.innerHTML = `
       <span class="mp-t"><b>${t.name}</b><small>${t.sub}</small></span>
       <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></li>`).join('')}
   </ol>
-  <p class="mp-note">Instrus originales jouées en direct dans ton navigateur · morceau suivant toutes les 3 min</p>`;
+  <p class="mp-note">Instrus originales jouées en direct dans ton navigateur · morceau suivant toutes les 3 min</p>
+  </div>`;
 document.body.appendChild(panel);
 
 const volEl = $('#mp-vol');
@@ -355,6 +375,21 @@ function render() {
   });
   btn.classList.toggle('on', playing);
 }
+function setTab(t) {
+  if (!streamSrc) return;
+  tab = t; store.set('music-tab', t);
+  panel.dataset.tab = t;
+  panel.querySelectorAll('.mp-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  if (t === 'stream') {
+    if (playing) pause(); // une seule musique à la fois
+    const box = panel.querySelector('.mp-stream');
+    if (!box.firstChild) box.innerHTML = `<iframe src="${streamSrc}" title="Playlist" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`;
+  }
+}
+panel.querySelectorAll('.mp-tabs button').forEach(b => b.addEventListener('click', () => {
+  if (window.YL && window.YL.sound) window.YL.sound.tap();
+  setTab(b.dataset.tab);
+}));
 const openPanel = open => {
   if (open !== panel.classList.contains('open') && window.YL && window.YL.sound) window.YL.sound[open ? 'open' : 'close']();
   panel.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open));
@@ -363,7 +398,8 @@ btn.addEventListener('click', e => {
   e.stopPropagation();
   const open = !panel.classList.contains('open');
   openPanel(open);
-  if (open && !playing) play(); // en ouvrant la playlist, le son démarre
+  if (open && streamSrc && tab === 'stream') setTab('stream'); // charge le lecteur
+  else if (open && !playing) play(); // en ouvrant la playlist, les instrus démarrent
   btn.classList.remove('hint');
 });
 $('#mp-play').addEventListener('click', () => (playing ? pause() : play()));
@@ -383,7 +419,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // musique active à la dernière visite : reprise au premier clic (les navigateurs bloquent l'autoplay)
-if (store.get('music-on', false)) {
+if (store.get('music-on', false) && tab === 'beats') {
   btn.classList.add('hint');
   const resume = e => {
     if (e.target.closest && e.target.closest('#hud-music, #music-panel')) return;
@@ -393,5 +429,6 @@ if (store.get('music-on', false)) {
   ['click', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, resume, true));
 }
 render();
+if (streamSrc) panel.dataset.tab = tab, panel.querySelectorAll('.mp-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
 window.YLMusic = { play, pause, select, tracks: TRACKS };
 })();
