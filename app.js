@@ -30,7 +30,7 @@ let startHero = () => {};
    Courts et discrets : tap, survol, ouverture / fermeture, glissement, crans de défilement. */
 let actx = null, sfxOut = null, sfxNoise = null;
 const sound = {
-  on: store.get('sound', true),
+  on: true,
   ctx() {
     if (!actx) {
       try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
@@ -84,17 +84,11 @@ const sound = {
   swipe(dir = 1) { this.run(t => this.air(t, dir > 0 ? 900 : 2200, dir > 0 ? 2200 : 900, 0.04, 0.18, dir * 0.4)); },
   toggle(on) { this.run(t => { this.tone(on ? 880 : 1175, t, 0.04, 0.08); this.tone(on ? 1175 : 880, t + 0.07, 0.04, 0.12); }); }
 };
-const ICON_ON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
-const ICON_OFF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
-const soundBtn = $('#hud-sound');
-const renderSound = () => { soundBtn.innerHTML = sound.on ? ICON_ON : ICON_OFF; soundBtn.setAttribute('aria-label', sound.on ? 'Couper les sons' : 'Activer les sons'); };
-soundBtn.addEventListener('click', () => { sound.on = !sound.on; store.set('sound', sound.on); renderSound(); if (sound.on) { sound.unlock(); sound.toggle(true); } });
-renderSound();
 // Safari n'accepte que click / touchend / keydown comme geste valable
 ['click', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, () => sound.unlock(), { capture: true, passive: true }));
 document.addEventListener('click', e => {
   const el = e.target.closest('a, button, [role="button"], input[type="range"]');
-  if (el && el.id !== 'hud-sound') sound.tap();
+  if (el) sound.tap();
 }, true);
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
   let lastHover = null, lastT = 0;
