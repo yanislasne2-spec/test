@@ -19,12 +19,20 @@ Elle s'ouvre ensuite en plein écran, comme une vraie appli, et marche sans conn
 - **Historique** : toutes les séances, avec le détail de chaque série. On peut les modifier, les supprimer ou les refaire.
 - **Progrès** : volume par semaine, et pour chaque exercice la courbe (1RM estimé, charge max ou volume),
   les records, l'objectif de la prochaine séance et tout l'historique.
-- **Exercices** : bibliothèque par groupe musculaire. Ajoute les tiens, règle la fourchette de reps et l'incrément.
-  Réglages : durée du repos, export et import de la sauvegarde.
+- **Course** : chrono libre avec tours, ou **fractionné** (échauffement, effort, récup, répétitions) avec un anneau,
+  un bip à chaque changement et 3 bips avant (coupe le mode silencieux). L'écran reste allumé pendant la course.
+  À la fin : distance, ressenti et notes. L'appli calcule l'allure et la vitesse, et affiche les km par semaine et tes records.
+- **Moi** :
+  - **Poids** : pesées, courbe, évolution sur 30 jours, objectif de poids avec date d'arrivée estimée (tendance des 4 dernières semaines).
+  - **Objectifs** : séances par semaine (affiché sur l'accueil), km par semaine, objectifs de force (ex. 100 kg × 1, 15 tractions).
+  - **Exercices** : bibliothèque par groupe musculaire, ajoute les tiens, règle la fourchette de reps et l'incrément.
+  - **Calcul des disques** : les disques à mettre de chaque côté de la barre (aussi dans le menu « ••• » d'un exercice).
+  - Réglages : durée du repos, export et import de la sauvegarde.
+- **Notes** de séance pour garder tes sensations ou tes réglages de machine.
 
 Les données sont enregistrées sur le téléphone : exporte une sauvegarde de temps en temps.
 
 ## Modifier la liste d'exercices de départ
 `data.js` : une ligne par exercice `["Nom", "Groupe"]`. Elle ne sert qu'au premier lancement.
 Ensuite, on ajoute les exercices depuis l'appli.
-Après une modification, change `?v=1` dans `index.html` et `sw.js`, et `VERSION` dans `sw.js`.
+Après une modification, change `?v=2` dans `index.html` et `sw.js`, et `VERSION` dans `sw.js`.
