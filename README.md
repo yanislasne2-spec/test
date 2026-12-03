@@ -54,7 +54,7 @@ python3 -m http.server 8000
 Petits sons d'interface synthétisés (style épuré, façon Apple) dans `app.js` : tap au clic, souffle très léger
 au survol, ouverture / fermeture (lightbox, playlist), glissement entre photos, cran de « molette »
 à chaque photo de la sélection, cran doux quand une section arrive à l'écran.
-Activés par défaut, coupés avec le bouton 🔊 en haut à droite.
+Toujours actifs, discrets.
 
 ## Playlist
 

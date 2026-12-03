@@ -14,14 +14,14 @@ function embedUrl(link) {
   return '';
 }
 const src = embedUrl((window.SITE || {}).music);
-const hud = $('.hud'), soundBtn = $('#hud-sound');
+const hud = $('.hud');
 if (!src || !hud) return;
 
 const btn = document.createElement('button');
 btn.className = 'hud-btn music-btn'; btn.id = 'hud-music';
 btn.setAttribute('aria-label', 'Playlist'); btn.setAttribute('aria-expanded', 'false');
 btn.innerHTML = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
-hud.insertBefore(btn, soundBtn || null);
+hud.appendChild(btn);
 
 const panel = document.createElement('div');
 panel.className = 'mp'; panel.id = 'music-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Playlist');
