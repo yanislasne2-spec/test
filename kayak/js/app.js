@@ -1,8 +1,8 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js";
-import { initBoard, showBoard, decodeDef } from "./board.js";
-import { Race, BoatViewer, boatSnapshot } from "./race.js";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=3";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=3";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=3";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=3";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -133,7 +133,7 @@ function pickDuo(fromDef) {
   const opt = b => S.boats.map(x => `<option value="${x.id}">${esc(x.name)} (${HULLS[x.hull].short})</option>`).join("");
   const sel = `style="background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.45em;font:600 .9rem var(--ui);max-width:100%"`;
   modal(`<p class="eyebrow">2 joueurs · écran partagé</p><h2>Jouer à deux</h2>
-    <p class="muted small">Joueur 1 : ZQSD (ou WASD) + Maj gauche. Joueur 2 : flèches + Maj droite. Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
+    <p class="muted small">Joueur 1 : Q / D pour pagayer (Z auto, S rétro, Maj gauche sprint). Joueur 2 : ← / → (↑ auto, ↓ rétro, Maj droite sprint). Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
     <div class="seg wide" id="duo-fmt"><button data-v="duel" class="on">Duel 1 contre 1</button><button data-v="ai">À deux + 4 rivaux</button></div>
     <label class="field" style="justify-content:space-between"><span style="color:#FF7A1A;font-weight:700">Joueur 1</span><select id="duo-b1" ${sel}>${opt()}</select></label>
     <label class="field" style="justify-content:space-between"><span style="color:#2BD4C4;font-weight:700">Joueur 2</span><select id="duo-b2" ${sel}>${opt()}</select></label>
@@ -169,13 +169,28 @@ function startRace(opts) {
   $("touch").hidden = !coarse; $("race").classList.toggle("touchmode", coarse);
   $("touch").classList.toggle("duo", opts.mode === "duel");
   checkRotate();
-  race = new Race($("race-canvas"), $("hud"), {
-    def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
-    onPause: pause, onResume: resume,
-    onFinish: res => showResults(res, opts, key, boat),
-  });
+  try {
+    race = new Race($("race-canvas"), $("hud"), {
+      def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
+      onPause: pause, onResume: resume, onError: raceFailed,
+      onFinish: res => showResults(res, opts, key, boat),
+    });
+  } catch (e) { raceFailed(e); return; }
   race.key = key;
   window.pagaieRace = race; // pratique pour déboguer depuis la console
+}
+// plutôt qu'un écran noir : on explique et on propose de recharger
+function raceFailed(e) {
+  console.error(e);
+  if (race) { try { race.destroy(); } catch { } race = null; }
+  document.body.classList.remove("racing"); $("race").hidden = true; $("rotate").hidden = true;
+  const msg = String(e?.message || e || "erreur inconnue").replace(/[<>&]/g, "");
+  modal(`<h3>La course n'a pas pu démarrer</h3><p>Ton navigateur a gardé une ancienne version du jeu en mémoire, ou la 3D (WebGL) est indisponible.</p>
+    <p class="muted mono">${msg}</p><div class="row"><button class="btn" id="m-reload">Recharger le jeu</button><button class="btn ghost" data-close>Fermer</button></div>`);
+  $("m-reload").onclick = async () => {
+    try { for (const k of await caches.keys()) await caches.delete(k); for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch { }
+    location.reload();
+  };
 }
 function stopRace() {
   if (race) { race.destroy(); race = null; }
