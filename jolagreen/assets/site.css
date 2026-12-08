@@ -134,7 +134,7 @@ img,video{display:block}
 .tile .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .45s,transform .8s cubic-bezier(.2,.8,.2,1)}
 .tile .ph .alt{opacity:0;object-fit:contain;background:#f0ebd8}
 .tile:hover .ph img:first-child{transform:scale(1.03)}
-.tile:hover .ph .alt{opacity:1}
+.moved .tile:hover .ph .alt{opacity:1}
 .tile .fav{position:absolute;right:calc(16*var(--u));top:calc(16*var(--u));width:calc(18*var(--u));height:calc(16*var(--u));z-index:2}
 .tile .meta{position:absolute;left:0;right:0;top:calc(620*var(--u));text-align:center;font-size:calc(10*var(--u));line-height:calc(18*var(--u))}
 .tile .meta b{display:block;font-size:calc(11*var(--u));color:var(--txt)}
@@ -191,8 +191,6 @@ img,video{display:block}
 .pp-buy{display:flex;align-items:center;justify-content:flex-start;gap:calc(14*var(--u));white-space:nowrap;height:calc(47*var(--u));padding:0 calc(28*var(--u));width:calc(235*var(--u));background:var(--ink);color:#eeebe3;font-family:var(--wide);font-weight:700;font-size:calc(13*var(--u));letter-spacing:.06em;transition:transform .2s}
 .pp-buy:hover{transform:translateY(calc(-2*var(--u)))}
 .pp-buy em{font-style:normal;font-size:calc(14*var(--u));color:var(--arrow)}
-.pp-buy.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink);width:calc(211*var(--u));height:calc(48*var(--u));padding:0 calc(28*var(--u)) 0 calc(29*var(--u))}
-.pp-cd{position:absolute;right:calc(40*var(--u));top:calc(988*var(--u));font-size:calc(9*var(--u));line-height:calc(13*var(--u));letter-spacing:.12em;color:#6b766e}
 .pp-shade{display:none}
 
 /* ---------------- PANIER ---------------- */
@@ -224,6 +222,10 @@ img,video{display:block}
 .opt .r{font-size:calc(12*var(--u));font-weight:700;color:var(--txt)}
 .opt input:checked~.r.free{color:var(--acc)}
 .opt .brand{font-family:var(--wide);font-weight:700;font-size:calc(14*var(--u));color:var(--soft)}
+.opt .pm{flex:none;display:flex;align-items:center;justify-content:center;height:calc(30*var(--u));min-width:calc(84*var(--u));padding:0 calc(14*var(--u));border-radius:calc(5*var(--u));margin-top:calc(-6*var(--u))}
+.opt .pm svg{display:block;height:calc(17*var(--u));width:auto}
+.pm-pp{background:#ffc439}
+.pm-ap{background:#000;border:1px solid #3a3a3a}
 .card-fields{padding-bottom:calc(26*var(--u));border-bottom:1px solid var(--dim)}
 .card-fields .opt{height:calc(53*var(--u));border:0}
 .card-fields .fields{margin-top:0}
@@ -360,9 +362,8 @@ img,video{display:block}
   .pp-taille button{height:calc(35*var(--m));padding:0 calc(15*var(--m));font-size:calc(10*var(--m))}
   .pp-sep{display:none}
   .pp-prix{font-size:calc(26*var(--m));line-height:calc(29*var(--m));margin:calc(20*var(--m)) 0 calc(16*var(--m))}
-  .pp-buy,.pp-buy.ghost{width:calc(350*var(--m));height:calc(52*var(--m));font-size:calc(13*var(--m));padding:0 calc(28*var(--m))}
+  .pp-buy{width:calc(350*var(--m));height:calc(52*var(--m));font-size:calc(13*var(--m));padding:0 calc(28*var(--m))}
   .pp-buy em{font-size:calc(14*var(--m))}
-  .pp-cd{position:relative;right:auto;top:0;order:6;margin-top:calc(14*var(--m));font-size:calc(9*var(--m))}
 
   /* en-tête */
   .hdr{height:auto;padding:calc(70*var(--m)) calc(20*var(--m)) calc(16*var(--m));display:flex;flex-wrap:wrap;gap:calc(12*var(--m)) calc(24*var(--m))}
@@ -412,6 +413,8 @@ img,video{display:block}
   .opt .n,.opt .r{font-size:calc(12*var(--m));line-height:calc(18*var(--m))}
   .opt .n small{font-size:calc(10*var(--m))}
   .opt .brand{font-size:calc(13*var(--m))}
+  .opt .pm{height:calc(28*var(--m));min-width:calc(76*var(--m));padding:0 calc(12*var(--m));border-radius:calc(5*var(--m));margin-top:calc(-5*var(--m))}
+  .opt .pm svg{height:calc(15*var(--m))}
   .pay-btn{height:calc(56*var(--m));font-size:calc(12*var(--m));margin-top:calc(26*var(--m))}
   .pan .foot{flex-direction:column;gap:calc(10*var(--m));font-size:calc(10*var(--m))}
   .item{grid-template-columns:calc(96*var(--m)) 1fr auto;column-gap:calc(16*var(--m));padding:calc(24*var(--m)) 0 calc(16*var(--m))}
@@ -554,7 +557,7 @@ img,video{display:block}
   .pp-brand .uj{animation-delay:.3s}.pp-brand .cap{animation-delay:.4s}.pp-brand .bk{animation-delay:.5s}
   .pp-tabs{animation-delay:.55s}.pp .panier{animation-delay:.65s}
   @keyframes fadeDown{from{opacity:0;translate:0 -14px}to{opacity:1;translate:0 0}}
-  .pp-achat,.pp-cd{animation:fadeUp .9s cubic-bezier(.2,.8,.2,1) 1.05s both}
+  .pp-achat{animation:fadeUp .9s cubic-bezier(.2,.8,.2,1) 1.05s both}
   @keyframes fadeUp{from{opacity:0;translate:0 24px}to{opacity:1;translate:0 0}}
   .ann,.ann-plus{animation:fadeUp .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(1.4s + var(--a,0) * .18s)}
   .ann-line{animation:lineIn .8s cubic-bezier(.7,0,.2,1) both;animation-delay:calc(1.3s + var(--a,0) * .18s);transform-origin:var(--o,left)}

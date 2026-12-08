@@ -7,16 +7,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var body = document.body;
 
-  /* ---------- transition de sortie vers les autres pages du site ---------- */
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest('a[href]');
-    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
-    var href = a.getAttribute('href');
-    if (!href || href.charAt(0) === '#' || /^(https?:|mailto:|tel:)/.test(href) || a.hasAttribute('data-back')) return;
-    e.preventDefault();
-    body.classList.add('pt-out');
-    setTimeout(function () { location.href = href; }, 480);
-  });
+  /* navigation : clic unique, chargement immédiat de la page suivante */
   addEventListener('pageshow', function (e) { if (e.persisted) body.classList.remove('pt-out'); });
 
   /* ---------- découpe d'un titre en lettres animées ---------- */
@@ -103,7 +94,7 @@
 
   /* ---------- texte brouillé façon jeu vidéo au survol ---------- */
   var GLYPHS = '01#%&@$▓▒░<>/\\=+*';
-  $$('.hdr .tabs a, .hdr .back, .pp-tabs a, .pp-brand .bk, .tile .meta b, .coll .tool span:not(.sp), .album .go, .pan .foot a').forEach(function (el) {
+  $$('.tile .meta b, .coll .tool span:not(.sp), .album .go, .pan .foot a').forEach(function (el) {
     var orig = el.textContent, timer = null;
     el.addEventListener('mouseenter', function () {
       var f = 0; clearInterval(timer);
@@ -170,7 +161,7 @@
     setTimeout(function tick() { cnt.textContent = ('0' + k).slice(-2); if (k++ < target) setTimeout(tick, 90); }, 1250);
   }
 
-  /* ---------- panier : numéros d'ordre, total qui clignote, confettis au paiement ---------- */
+  /* ---------- panier : numéros d'ordre, total qui clignote ---------- */
   var bag = $('#bag-items');
   if (bag) {
     new MutationObserver(function () { $$('.item', bag).forEach(function (it, i) { it.style.setProperty('--i', i); }); }).observe(bag, { childList: true });
@@ -180,18 +171,6 @@
       if (tot.textContent === last) return; last = tot.textContent;
       tot.classList.remove('flash'); void tot.offsetWidth; tot.classList.add('flash');
     }).observe(tot, { childList: true, characterData: true, subtree: true });
-    var form = $('#checkout');
-    if (form) form.addEventListener('submit', function () {
-      var b = $('.pay-btn').getBoundingClientRect(), cols = ['#8ee6a8', '#5dff8f', '#8ec5ff', '#ff7a72', '#e6fff0'];
-      for (var i = 0; i < 70; i++) {
-        var c = document.createElement('span'); c.className = 'confetti'; c.style.background = cols[i % cols.length];
-        c.style.left = b.left + Math.random() * b.width + 'px'; c.style.top = b.top + 'px'; document.body.appendChild(c);
-        c.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 },
-          { transform: 'translate(' + (Math.random() - 0.5) * 500 + 'px,' + (-200 - Math.random() * 400) + 'px) rotate(' + Math.random() * 720 + 'deg)', opacity: 1, offset: 0.4 },
-          { transform: 'translate(' + (Math.random() - 0.5) * 700 + 'px,' + (300 + Math.random() * 300) + 'px) rotate(' + Math.random() * 1080 + 'deg)', opacity: 0 }],
-          { duration: 1800 + Math.random() * 900, easing: 'cubic-bezier(.2,.6,.4,1)' }).onfinish = (function (el) { return function () { el.remove(); }; })(c);
-      }
-    });
   }
 
   /* ---------- parallaxe des photos (Le projet) ---------- */

@@ -133,6 +133,16 @@
     render();
   }
 
+  /* survol des tuiles : rien tant que la souris n'a pas vraiment bougé sur la page */
+  (function () {
+    var x0 = null, y0 = null;
+    function mv(e) {
+      if (x0 === null) { x0 = e.clientX; y0 = e.clientY; return; }
+      if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 8) { document.documentElement.classList.add('moved'); removeEventListener('mousemove', mv); }
+    }
+    addEventListener('mousemove', mv, { passive: true });
+  })();
+
   /* lien « retour » */
   document.querySelectorAll('[data-back]').forEach(function (a) {
     a.addEventListener('click', function (e) { if (history.length > 1) { e.preventDefault(); history.back(); } });
