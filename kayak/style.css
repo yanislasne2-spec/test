@@ -313,3 +313,20 @@ body.racing .topbar{display:none}
 .hud.duel .hud-tc{top:calc(74px + var(--sat))}
 .hud.duel .hud-map{width:130px;height:100px}
 .hud.duel .hud-box b{font-size:18px}
+
+/* ---------- v2 : jeu à deux, biomes, nom ---------- */
+.btn.duo{background:linear-gradient(90deg,var(--accent),var(--aqua));color:#06191b;box-shadow:0 6px 22px -8px var(--aqua)}
+.duo-rivers{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;max-height:34vh;overflow:auto}
+.duo-rivers .btn{justify-content:flex-start;text-transform:none;letter-spacing:0;font-size:.8rem}
+.logo span{white-space:nowrap}
+#board-biome button{padding:.4em .65em}
+.touch.duo .tpad{position:absolute;bottom:0;top:0;width:50%}
+.touch.duo .tpad[data-p="0"]{left:0}.touch.duo .tpad[data-p="1"]{right:0}
+.touch.duo .tpad .t-left button{width:64px;height:64px;font-size:22px}
+.touch.duo .tpad .t-right .big{width:86px;height:86px;font-size:12px}
+.touch.duo .tpad .t-right .sm{width:58px;height:42px;font-size:10px}
+.touch.duo .tpad[data-p="1"] .t-left{left:14px}
+.touch.duo .tpad[data-p="0"] .t-right{right:14px}
+.touch:not(.duo) .tpad.p2{display:none}
+.touch .tpad.p2 .t-right .big{background:rgba(43,212,196,.45)}
+@media (max-width:640px){.logo{font-size:1.2rem}}

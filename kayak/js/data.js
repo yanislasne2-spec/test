@@ -14,6 +14,15 @@ export const HULLS = {
   bain:     { name: "Baignoire", short: "Baignoire", desc: "Personne ne sait pourquoi elle va si vite.", vmax: 6.8, accel: 3.8, turn: 2.4, grip: 3.0, stab: .8, len: 1.8, wid: .85, seat: "sit", blade: "double", price: 5000 },
   or:       { name: "Kayak d'or", short: "Kayak d'or", desc: "Le bateau des champions. Le meilleur partout.", vmax: 7.6, accel: 3.7, turn: 2.3, grip: 4.4, stab: .8, len: 4.0, wid: .6, seat: "sit", blade: "double", price: 10000, gold: true },
 };
+// Version plus nerveuse : plus de vitesse, d'accélération et surtout de rotation.
+for (const h of Object.values(HULLS)) { h.vmax *= 1.25; h.accel *= 1.6; h.turn *= 1.5; }
+
+export const BIOMES = {
+  foret: { name: "Forêt alpine", short: "Forêt", emoji: "🌲" },
+  lave: { name: "Volcan de lave", short: "Lave", emoji: "🌋" },
+  tropical: { name: "Lagon tropical", short: "Tropical", emoji: "🌴" },
+};
+
 export const HULL_ORDER = ["slalom", "descente", "canoe", "sitontop", "mer", "sup", "vaa", "raft", "bain", "or"];
 
 export const PALETTE = ["#FF7A1A", "#F0553A", "#FFC83D", "#3BD67F", "#2BD4C4", "#2F7CF6", "#8A5CF6", "#FF5C9A", "#F4F1EA", "#1E2428", "#6B4A2E", "#9AA5A8"];
@@ -44,26 +53,32 @@ export const RIVALS = [
 // ---------- rivières célèbres (inventées) ----------
 // Les tracés sont générés à partir d'une graine : ils sont toujours identiques.
 export const PRESETS = [
-  { id: "lac", name: "Lac du Matin", blurb: "Eau plate, grande boucle. Parfait pour débuter.", mode: "loop", gen: "loop", seed: 11, width: 22, current: 0, rapids: 0, gates: 0, laps: 2, size: 1.0 },
-  { id: "stade", name: "Stade d'eau vive", blurb: "Le bassin des pros : courant fort, portes de slalom.", mode: "loop", gen: "loop", seed: 27, width: 15, current: 60, rapids: 55, gates: 12, laps: 1, size: 0.75 },
-  { id: "gorges", name: "Gorges sauvages", blurb: "Une longue descente entre les falaises, pleine de rapides.", mode: "ab", gen: "ab", seed: 5, width: 14, current: 70, rapids: 80, gates: 0, laps: 1, size: 1.15, cliffs: 1 },
-  { id: "meandres", name: "Méandres tranquilles", blurb: "Grandes courbes et eau calme dans la campagne.", mode: "ab", gen: "meander", seed: 8, width: 18, current: 30, rapids: 10, gates: 0, laps: 1, size: 1.1 },
-  { id: "serpent", name: "Le Serpent", blurb: "Une boucle qui tourne sans arrêt. Pour les pilotes.", mode: "loop", gen: "loop", seed: 91, width: 13, current: 35, rapids: 25, gates: 0, laps: 2, size: 0.9, wiggle: 1.6 },
-  { id: "glacier", name: "Torrent du Glacier", blurb: "Étroit, pentu, des rochers partout. Accroche-toi.", mode: "ab", gen: "ab", seed: 44, width: 11, current: 95, rapids: 100, gates: 0, laps: 1, size: 0.95, cliffs: 1.4 },
-  { id: "olympique", name: "Bassin olympique", blurb: "Un slalom de 18 portes sur un canal artificiel.", mode: "ab", gen: "ab", seed: 63, width: 15, current: 65, rapids: 45, gates: 18, laps: 1, size: 0.8 },
-  { id: "delta", name: "Delta des Îles", blurb: "Une grande boucle large et rapide autour des îles.", mode: "loop", gen: "loop", seed: 120, width: 26, current: 20, rapids: 15, gates: 0, laps: 2, size: 1.35 },
+  { id: "lac", name: "Lac du Matin", blurb: "Eau plate, grande boucle. Parfait pour débuter.", mode: "loop", gen: "loop", seed: 11, width: 22, current: 0, rapids: 0, gates: 0, laps: 2, size: 1.0, biome: "foret" },
+  { id: "stade", name: "Stade d'eau vive", blurb: "Le bassin des pros : courant fort, portes de slalom.", mode: "loop", gen: "loop", seed: 27, width: 15, current: 60, rapids: 55, gates: 12, laps: 1, size: 0.75, biome: "foret" },
+  { id: "gorges", name: "Gorges sauvages", blurb: "Une longue descente entre les falaises, pleine de rapides.", mode: "ab", gen: "ab", seed: 5, width: 14, current: 70, rapids: 80, gates: 0, laps: 1, size: 1.15, cliffs: 1, biome: "foret" },
+  { id: "volcan", name: "Coulée du Volcan", blurb: "Descends une rivière de lave en fusion. Kayak ignifugé fourni.", mode: "ab", gen: "ab", seed: 77, width: 15, current: 65, rapids: 60, gates: 0, laps: 1, size: 1.1, cliffs: .6, biome: "lave" },
+  { id: "lagon", name: "Lagon des Palmiers", blurb: "Eau turquoise, plages de sable et palmiers. Le paradis.", mode: "loop", gen: "loop", seed: 52, width: 20, current: 25, rapids: 15, gates: 0, laps: 2, size: 1.1, biome: "tropical" },
+  { id: "meandres", name: "Méandres tranquilles", blurb: "Grandes courbes et eau calme dans la campagne.", mode: "ab", gen: "meander", seed: 8, width: 18, current: 30, rapids: 10, gates: 0, laps: 1, size: 1.1, biome: "foret" },
+  { id: "enfer", name: "Anneau de Feu", blurb: "Une boucle de lave qui serpente au pied du volcan.", mode: "loop", gen: "loop", seed: 13, width: 14, current: 45, rapids: 40, gates: 0, laps: 2, size: .9, wiggle: 1.5, biome: "lave" },
+  { id: "serpent", name: "Le Serpent", blurb: "Une boucle qui tourne sans arrêt. Pour les pilotes.", mode: "loop", gen: "loop", seed: 91, width: 13, current: 35, rapids: 25, gates: 0, laps: 2, size: 0.9, wiggle: 1.6, biome: "foret" },
+  { id: "glacier", name: "Torrent du Glacier", blurb: "Étroit, pentu, des rochers partout. Accroche-toi.", mode: "ab", gen: "ab", seed: 44, width: 11, current: 95, rapids: 100, gates: 0, laps: 1, size: 0.95, cliffs: 1.4, biome: "foret" },
+  { id: "olympique", name: "Bassin olympique", blurb: "Un slalom de 18 portes sur un canal artificiel.", mode: "ab", gen: "ab", seed: 63, width: 15, current: 65, rapids: 45, gates: 18, laps: 1, size: 0.8, biome: "foret" },
+  { id: "delta", name: "Delta des Îles", blurb: "Une grande boucle large et rapide autour des îles.", mode: "loop", gen: "loop", seed: 120, width: 26, current: 20, rapids: 15, gates: 0, laps: 2, size: 1.35, biome: "tropical" },
+  { id: "mangrove", name: "Rapides de la Mangrove", blurb: "Une descente tropicale avec des portes cachées sous les palmiers.", mode: "ab", gen: "ab", seed: 31, width: 14, current: 60, rapids: 55, gates: 10, laps: 1, size: 1, biome: "tropical" },
 ];
 
 // ---------- modes ----------
 export const MODES = [
   { id: "draw", title: "Dessine & pagaie", text: "Trace une rivière sur le tableau et descends-la tout de suite.", tag: "Tableau", art: { preset: "serpent" } },
+  { id: "duo", title: "À deux", text: "Écran partagé : duel ou à deux contre les rivaux. Clavier, manettes ou tactile.", tag: "2 joueurs", art: { preset: "stade" } },
+  { id: "volcan", title: "Rivière de lave", text: "Le biome volcan : lave en fusion, braises et ciel rouge.", tag: "Biome", art: { preset: "volcan" } },
+  { id: "lagon", title: "Lagon tropical", text: "Le biome tropical : eau turquoise, sable et palmiers.", tag: "Biome", art: { preset: "lagon" } },
   { id: "daily", title: "Défi du jour", text: "Une nouvelle rivière par jour, ton fantôme à battre.", tag: "Quotidien", art: { daily: true } },
-  { id: "slalom", title: "Slalom", text: "Des portes, des piquets et le chrono. +2 s par touche, +50 s par porte ratée.", tag: "Nouveau", art: { preset: "olympique" } },
+  { id: "slalom", title: "Slalom", text: "Portes, piquets et chrono. +2 s par touche, +50 s par porte ratée.", art: { preset: "olympique" } },
   { id: "descente", title: "Descente", text: "De A à B, toujours plus vite, contre cinq rivaux.", art: { preset: "gorges" } },
   { id: "sprint", title: "Sprint 200 m", text: "Ligne droite, eau plate, cinq couloirs. Pure puissance.", art: { sprint: true } },
   { id: "cross", title: "Kayak-cross", text: "Quatre bateaux, départ groupé, contacts autorisés.", art: { preset: "glacier" } },
-  { id: "duel", title: "Duel à deux", text: "Écran partagé : ZQSD contre les flèches.", tag: "2 joueurs", art: { preset: "stade" } },
-  { id: "rivers", title: "Rivières célèbres", text: "Huit parcours prêts à descendre, du lac au torrent.", art: { preset: "delta" } },
+  { id: "rivers", title: "Rivières célèbres", text: "Douze parcours prêts à descendre, du lac au volcan.", art: { preset: "delta" } },
 ];
 
 // ---------- sauvegarde ----------

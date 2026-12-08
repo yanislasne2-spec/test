@@ -1,5 +1,5 @@
-// Pagaie : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, defaultBoat } from "./data.js";
+// KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js";
 import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js";
 import { initBoard, showBoard, decodeDef } from "./board.js";
 import { Race, BoatViewer, boatSnapshot } from "./race.js";
@@ -16,7 +16,7 @@ document.addEventListener("coins", coins);
 function modal(html) { $("modal-panel").innerHTML = html; $("modal").hidden = false; }
 $("modal").addEventListener("click", e => { if (e.target.id === "modal" || e.target.closest("[data-close]")) $("modal").hidden = true; });
 
-const app = { toast, startRace, modal };
+const app = { toast, startRace, modal, pickDuo: d => pickDuo(d) };
 
 // ---------- navigation ----------
 const SCREENS = ["accueil", "modes", "tableau", "atelier", "garage", "boutique", "rivieres", "stats", "aide"];
@@ -67,7 +67,7 @@ function modeCard(m, big) {
 }
 function showHome() {
   const hm = $("home-modes"); hm.innerHTML = "";
-  MODES.forEach(m => hm.appendChild(modeCard(m)));
+  MODES.slice(0, 8).forEach(m => hm.appendChild(modeCard(m)));
   // défi du jour
   const dd = dailyDef(), C = buildCourse(dd), key = courseKey(dd);
   thumb(document.querySelector("#daily-art canvas") || $("daily-art").appendChild(document.createElement("canvas")), C, { arrows: true, gateNums: false });
@@ -86,7 +86,8 @@ function showHome() {
   if (!heroRace && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     try {
       const hero = $("hero-3d"), hud = document.createElement("div");
-      heroRace = new Race(hero, hud, { def: presetById("serpent"), mode: "demo", seed: 3 });
+      const demo = ["serpent", "enfer", "lagon"][Math.floor(Math.random() * 3)];
+      heroRace = new Race(hero, hud, { def: presetById(demo), mode: "demo", seed: 3 });
     } catch (e) { console.warn("3D indisponible", e); }
   }
 }
@@ -123,20 +124,32 @@ function launchMode(id) {
   if (id === "descente") return startRace({ def: presetById("gorges"), mode: "race", from: "accueil" });
   if (id === "sprint") return startRace({ def: sprintDef(), mode: "sprint", from: "accueil" });
   if (id === "cross") { const d = presetById("glacier"); d.gates = 0; return startRace({ def: d, mode: "cross", from: "accueil" }); }
-  if (id === "duel") return pickDuel();
+  if (id === "duel" || id === "duo") return pickDuo();
+  if (id === "volcan") return startRace({ def: presetById("volcan"), mode: "race", from: "accueil" });
+  if (id === "lagon") return startRace({ def: presetById("lagon"), mode: "race", from: "accueil" });
 }
-function pickDuel() {
+function pickDuo(fromDef) {
   const S = state();
-  modal(`<h2>Duel à deux</h2><p class="muted">Joueur 1 : ZQSD (ou WASD) + Maj gauche. Joueur 2 : flèches + Maj droite. Deux manettes marchent aussi.</p>
-    <label class="field">Bateau du joueur 2 <select id="duel-b2" style="background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.4em">${S.boats.map(b => `<option value="${b.id}" ${b.id !== S.sel ? "" : ""}>${esc(b.name)} (${HULLS[b.hull].short})</option>`).join("")}</select></label>
-    <div class="rivers" style="grid-template-columns:1fr 1fr;gap:.5rem;margin:.4rem 0">${PRESETS.map(p => `<button class="btn ghost small" data-duel="${p.id}">${p.name}</button>`).join("")}</div>
-    ${S.draft?.pts?.length > 5 ? `<button class="btn ghost full" data-duel="draft">Ma rivière du tableau</button>` : ""}
+  const opt = b => S.boats.map(x => `<option value="${x.id}">${esc(x.name)} (${HULLS[x.hull].short})</option>`).join("");
+  const sel = `style="background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.45em;font:600 .9rem var(--ui);max-width:100%"`;
+  modal(`<p class="eyebrow">2 joueurs · écran partagé</p><h2>Jouer à deux</h2>
+    <p class="muted small">Joueur 1 : ZQSD (ou WASD) + Maj gauche. Joueur 2 : flèches + Maj droite. Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
+    <div class="seg wide" id="duo-fmt"><button data-v="duel" class="on">Duel 1 contre 1</button><button data-v="ai">À deux + 4 rivaux</button></div>
+    <label class="field" style="justify-content:space-between"><span style="color:#FF7A1A;font-weight:700">Joueur 1</span><select id="duo-b1" ${sel}>${opt()}</select></label>
+    <label class="field" style="justify-content:space-between"><span style="color:#2BD4C4;font-weight:700">Joueur 2</span><select id="duo-b2" ${sel}>${opt()}</select></label>
+    ${fromDef ? `<button class="btn full" data-duo="from">C'est parti !</button>` : `
+    <p class="eyebrow" style="margin:.4rem 0 0">Choisis la rivière</p>
+    <div class="duo-rivers">${PRESETS.map(p => `<button class="btn ghost small" data-duo="${p.id}">${BIOMES[p.biome]?.emoji || ""} ${p.name}</button>`).join("")}
+    ${S.draft?.pts?.length > 5 ? `<button class="btn ghost small" data-duo="draft">✏️ Ma rivière du tableau</button>` : ""}</div>`}
     <button class="btn ghost full" data-close>Annuler</button>`);
-  const sel = $("duel-b2"); const other = S.boats.find(b => b.id !== S.sel); if (other) sel.value = other.id;
-  document.querySelectorAll("[data-duel]").forEach(b => b.onclick = () => {
-    const def = b.dataset.duel === "draft" ? JSON.parse(JSON.stringify(S.draft)) : presetById(b.dataset.duel);
-    const b2 = S.boats.find(x => x.id === sel.value) || selectedBoat();
-    $("modal").hidden = true; startRace({ def, mode: "duel", boat2: b2, from: "accueil" });
+  let fmt = "duel";
+  document.querySelectorAll("#duo-fmt button").forEach(b => b.onclick = () => { fmt = b.dataset.v; document.querySelectorAll("#duo-fmt button").forEach(x => x.classList.toggle("on", x === b)); });
+  const b1 = $("duo-b1"), b2 = $("duo-b2"); b1.value = S.sel; const other = S.boats.find(b => b.id !== S.sel); b2.value = (other || S.boats[0]).id;
+  document.querySelectorAll("[data-duo]").forEach(b => b.onclick = () => {
+    const k = b.dataset.duo;
+    const def = k === "from" ? fromDef : k === "draft" ? JSON.parse(JSON.stringify(S.draft)) : presetById(k);
+    $("modal").hidden = true;
+    startRace({ def, mode: "duel", withAI: fmt === "ai", boat: S.boats.find(x => x.id === b1.value), boat2: S.boats.find(x => x.id === b2.value), from: fromDef ? "tableau" : "accueil" });
   });
 }
 
@@ -144,7 +157,6 @@ function pickDuel() {
 let race = null, lastRace = null;
 function startRace(opts) {
   const S = state();
-  if (opts.mode === "duel" && matchMedia("(pointer:coarse)").matches && !navigator.getGamepads?.().some(Boolean)) toast("Le duel se joue au clavier ou avec deux manettes.");
   if (heroRace) { heroRace.destroy(); heroRace = null; }
   if (viewer) { viewer.destroy(); viewer = null; }
   lastRace = opts;
@@ -153,11 +165,12 @@ function startRace(opts) {
   const ghost = S.ghosts[courseKey(def)];
   document.body.classList.add("racing");
   $("race").hidden = false; $("pause").hidden = true; $("results").hidden = true;
-  const coarse = matchMedia("(pointer:coarse)").matches && opts.mode !== "duel";
+  const coarse = matchMedia("(pointer:coarse)").matches;
   $("touch").hidden = !coarse; $("race").classList.toggle("touchmode", coarse);
+  $("touch").classList.toggle("duo", opts.mode === "duel");
   checkRotate();
   race = new Race($("race-canvas"), $("hud"), {
-    def, mode: opts.mode, boat, boat2: opts.boat2, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
+    def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
     onPause: pause, onResume: resume,
     onFinish: res => showResults(res, opts, key, boat),
   });
@@ -181,8 +194,9 @@ function showBoardFrom(def) { const d = JSON.parse(JSON.stringify(def)); delete 
 // tactile
 document.querySelectorAll("#touch [data-k]").forEach(btn => {
   const k = btn.dataset.k;
-  const on = e => { e.preventDefault(); btn.classList.add("on"); if (race) race.touch[k] = 1; btn.setPointerCapture?.(e.pointerId); };
-  const off = e => { e.preventDefault(); btn.classList.remove("on"); if (race) race.touch[k] = 0; };
+  const p = +btn.closest(".tpad").dataset.p;
+  const on = e => { e.preventDefault(); btn.classList.add("on"); if (race) race.touch[p][k] = 1; btn.setPointerCapture?.(e.pointerId); };
+  const off = e => { e.preventDefault(); btn.classList.remove("on"); if (race) race.touch[p][k] = 0; };
   btn.addEventListener("pointerdown", on); btn.addEventListener("pointerup", off); btn.addEventListener("pointercancel", off); btn.addEventListener("pointerleave", off);
 });
 let rotateSkip = false;
@@ -195,8 +209,8 @@ function showResults(res, opts, key, boat) {
   const gkey = courseKey(opts.def);
   let html = "", earned = 0, rank = -1;
   if (opts.mode === "duel") {
-    const w = res.boats[0];
-    html = `<p class="eyebrow">Duel</p><h2 style="color:${w.color}">${esc(w.name)} gagne !</h2>
+    const w = res.boats.find(b => b.player != null);
+    html = `<p class="eyebrow">${opts.withAI ? "À deux contre les rivaux" : "Duel"}</p><h2 style="color:${w.color}">${esc(w.name)} gagne !</h2>
       <table class="restable">${res.boats.map(b => `<tr><td>${b.place}</td><td style="color:${b.color}">${esc(b.name)}</td><td>${b.pen ? `+${b.pen} s` : ""}</td><td>${fmt(b.total)}${b.est ? " *" : ""}</td></tr>`).join("")}</table>`;
     earned = 60;
   } else {
@@ -265,7 +279,8 @@ function renderBuilder() {
   $("opt-stripe").checked = !!edit.stripe; $("opt-stripe").onchange = e => { edit.stripe = e.target.checked; viewer.set(edit); };
   $("opt-name").value = edit.name; $("opt-name").oninput = e => edit.name = e.target.value || "Mon kayak";
   $("opt-num").value = edit.num; $("opt-num").oninput = e => edit.num = e.target.value.replace(/\D/g, "").slice(0, 3);
-  const H = HULLS[edit.hull], bars = [["Vitesse", (H.vmax - 5) / 2.7], ["Accélération", (H.accel - 2.4) / 1.6], ["Maniabilité", (H.turn - 1.3) / 1.3], ["Stabilité", H.stab]];
+  const H = HULLS[edit.hull], all = Object.values(HULLS), nrm = (k, v) => { const a = Math.min(...all.map(h => h[k])), b = Math.max(...all.map(h => h[k])); return .15 + .85 * (v - a) / (b - a); };
+  const bars = [["Vitesse", nrm("vmax", H.vmax)], ["Accélération", nrm("accel", H.accel)], ["Maniabilité", nrm("turn", H.turn)], ["Stabilité", H.stab]];
   $("builder-stats").innerHTML = bars.map(([l, v]) => `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.round(Math.max(.08, Math.min(1, v)) * 100)}%"></i></div></div>`).join("");
   $("builder-msg").textContent = "";
 }
@@ -329,7 +344,7 @@ function showRivers(tab) {
   el.innerHTML = items.map((it, k) => {
     const d = it.def, best = bestTime(courseKey(d));
     return `<article class="boat-card river-card"><div class="art"><canvas data-k="${k}"></canvas></div><div class="txt">
-      <p class="river-meta">${d.mode === "loop" ? "Boucle" + (d.laps > 1 ? " · " + d.laps + " tours" : "") : "A → B"} · courant ${d.current} % · rapides ${d.rapids} %${d.gates ? " · " + d.gates + " portes" : ""}</p>
+      <p class="river-meta">${BIOMES[d.biome || "foret"].emoji} ${BIOMES[d.biome || "foret"].short} · ${d.mode === "loop" ? "Boucle" + (d.laps > 1 ? " · " + d.laps + " tours" : "") : "A → B"} · courant ${d.current} % · rapides ${d.rapids} %${d.gates ? " · " + d.gates + " portes" : ""}</p>
       <h3>${esc(d.name)}</h3>${it.blurb ? `<p class="muted small">${it.blurb}</p>` : ""}
       <p class="river-meta">Ton record : ${fmt(best)}</p>
       <div class="row"><button class="btn small" data-go="${k}">Course</button><button class="btn small ghost" data-tt="${k}">${d.gates ? "Slalom" : "Chrono"}</button><button class="btn small ghost" data-ed="${k}">Modifier</button>${it.mine ? `<button class="btn small ghost" data-rm="${k}" aria-label="Supprimer">✕</button>` : ""}</div></div></article>`;

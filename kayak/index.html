@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Pagaie — Dessine ta rivière et pagaie-la gratuitement !</title>
-<meta name="description" content="Pagaie est un jeu de course de kayak gratuit dans le navigateur. Dessine n'importe quelle rivière, elle devient un parcours en 3D en quelques secondes : courant, rapides, rochers et portes de slalom. Construis ton kayak, bats le défi du jour et défie un ami en écran partagé. Sans téléchargement, sans compte.">
+<title>KAYAK'EAU'BéMé — Dessine ta rivière et pagaie-la gratuitement !</title>
+<meta name="description" content="KAYAK'EAU'BéMé est un jeu de course de kayak gratuit dans le navigateur. Dessine n'importe quelle rivière, elle devient un parcours en 3D en quelques secondes : courant, rapides, rochers et portes de slalom. Construis ton kayak, bats le défi du jour et défie un ami en écran partagé. Sans téléchargement, sans compte.">
 <meta name="theme-color" content="#061215">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Pagaie">
-<meta property="og:title" content="Pagaie — Dessine ta rivière et pagaie-la">
+<meta name="apple-mobile-web-app-title" content="KAYAK'EAU'BéMé">
+<meta property="og:title" content="KAYAK'EAU'BéMé — Dessine ta rivière et pagaie-la">
 <meta property="og:description" content="Jeu de course de kayak gratuit : dessine une rivière, elle devient un parcours 3D. Slalom, descente, sprint, défi du jour.">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&family=Saira+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -29,9 +29,9 @@
 
 <!-- ============ BARRE DU HAUT ============ -->
 <header class="topbar" id="topbar">
-  <a class="logo" href="#accueil" aria-label="Pagaie, accueil">
+  <a class="logo" href="#accueil" aria-label="KAYAK'EAU'BéMé, accueil">
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 27c6-3 22-3 28 0-6 4-22 4-28 0z" fill="var(--accent)"/><path d="M8 9l24 22" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="8.5" cy="9.5" rx="2.6" ry="5" transform="rotate(-48 8.5 9.5)" fill="var(--aqua)"/><ellipse cx="31.5" cy="30.5" rx="2.6" ry="5" transform="rotate(-48 31.5 30.5)" fill="var(--aqua)"/></svg>
-    <span>PAG<em>AIE</em></span>
+    <span>KAYAK<em>'EAU'</em>BéMé</span>
   </a>
   <nav class="mainnav">
     <a href="#accueil" data-nav="accueil">Accueil</a>
@@ -49,7 +49,7 @@
 <aside class="drawer" id="drawer" hidden>
   <button class="drawer-x" id="drawer-x" aria-label="Fermer">×</button>
   <h4>Pagayer</h4>
-  <a href="#modes">Tous les modes</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duel">Duel à deux</a>
+  <a href="#modes">Tous les modes</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duo">Jouer à deux</a>
   <h4>Rivières</h4>
   <a href="#rivieres">Rivières célèbres</a><a href="#rivieres" data-tab="miennes">Mes rivières</a>
   <h4>Toi</h4>
@@ -66,11 +66,12 @@
     <div class="hero-3d" id="hero-3d"></div>
     <div class="hero-shade"></div>
     <div class="hero-copy">
-      <p class="kicker"><span class="pill live">Saison 1</span> Eaux vives</p>
+      <p class="kicker"><span class="pill live">Nouveau</span> Forêt · Volcan de lave · Lagon tropical</p>
       <h1>Dessine ta rivière,<br>construis ton kayak,<br><em>pagaie.</em></h1>
       <p class="lead">Trace n'importe quelle rivière et descends-la tout de suite en 3D.<br>Construis ton bateau, bats le chrono du jour ou défie un ami.</p>
       <div class="cta">
         <a class="btn big" href="#tableau">Dessiner une rivière</a>
+        <button class="btn big duo" data-launch="duo">Jouer à deux</button>
         <a class="btn big ghost" href="#atelier">Construire un kayak</a>
       </div>
     </div>
@@ -114,8 +115,8 @@
       <article class="card side duel">
         <p class="eyebrow">À deux</p>
         <h3>Défie un ami</h3>
-        <p class="muted">Écran partagé sur le même clavier ou deux manettes. Même rivière, même départ.</p>
-        <div class="row"><button class="btn" data-launch="duel">Duel</button><button class="btn ghost" data-launch="cross">Kayak-cross</button></div>
+        <p class="muted">Écran partagé : clavier, deux manettes ou une tablette tenue à deux. En duel, ou à deux contre les rivaux.</p>
+        <div class="row"><button class="btn" data-launch="duo">Jouer à deux</button><button class="btn ghost" data-launch="cross">Kayak-cross</button></div>
       </article>
 
       <article class="card side shopcard">
@@ -131,14 +132,14 @@
 
     <div class="section-head"><h2>Nouveautés</h2></div>
     <div class="news">
-      <article class="card news-item"><p class="eyebrow">Nouveau mode</p><h3>Slalom en portes</h3><p class="muted">Des portes vertes à franchir dans l'ordre. Touche un piquet : +2 s. Rate une porte : +50 s. Comme en vrai.</p><button class="btn small" data-launch="slalom">Essayer</button></article>
+      <article class="card news-item"><p class="eyebrow">Nouveaux biomes</p><h3>Lave et tropiques</h3><p class="muted">Descends une coulée de lave au pied du volcan, ou file sur l'eau turquoise d'un lagon bordé de palmiers.</p><button class="btn small" data-launch="volcan">Le volcan</button> <button class="btn small ghost" data-launch="lagon">Le lagon</button></article>
       <article class="card news-item"><p class="eyebrow">Atelier</p><h3>Peins ton kayak</h3><p class="muted">Coque, pont, bande, gilet, casque et pagaie : chaque couleur se règle, puis ton bateau part en course.</p><a class="btn small" href="#atelier">Ouvrir l'atelier</a></article>
-      <article class="card news-item"><p class="eyebrow">Mise à jour</p><h3>Rapides et rochers</h3><p class="muted">Le courant accélère dans les passages étroits. L'écume indique les rapides, les rochers ne pardonnent pas.</p><a class="btn small" href="#aide">Comment jouer</a></article>
+      <article class="card news-item"><p class="eyebrow">Mise à jour</p><h3>Plus nerveux</h3><p class="muted">Des kayaks plus rapides qui tournent deux fois plus vite, un courant plus fort et une caméra qui suit le mouvement.</p><a class="btn small" href="#aide">Comment jouer</a></article>
     </div>
 
     <section class="seo" id="apropos">
-      <h2>Pagaie, le jeu de course de kayak à dessiner</h2>
-      <p>Pagaie est un jeu de kayak gratuit qui tourne dans le navigateur. Dessine une rivière sur le tableau : elle devient un parcours en 3D en quelques secondes, avec ses berges, son courant, ses rapides, ses rochers et, si tu le veux, ses portes de slalom. Descends-la avec l'un des bateaux du garage ou avec le kayak que tu as construit toi-même. Ça marche sur ordinateur et sur téléphone, sans rien installer.</p>
+      <h2>KAYAK'EAU'BéMé, le jeu de course de kayak à dessiner</h2>
+      <p>KAYAK'EAU'BéMé est un jeu de kayak gratuit qui tourne dans le navigateur. Dessine une rivière sur le tableau : elle devient un parcours en 3D en quelques secondes, avec ses berges, son courant, ses rapides, ses rochers et, si tu le veux, ses portes de slalom. Descends-la avec l'un des bateaux du garage ou avec le kayak que tu as construit toi-même. Ça marche sur ordinateur et sur téléphone, sans rien installer.</p>
       <div class="seo-grid">
         <div><h3>Tableau à dessin</h3><p>Une boucle pour un stade d'eau vive, ou un tracé de A à B pour une vraie descente. Règle la largeur, la force du courant, la quantité de rapides et le nombre de portes.</p></div>
         <div><h3>Bateaux et atelier</h3><p>Quatre bateaux sont offerts dès le départ : kayak de slalom, kayak de descente, canoë C1 et sit-on-top. Les autres se débloquent avec les gouttes gagnées en course.</p></div>
@@ -149,11 +150,12 @@
 
     <section class="faq" id="faq">
       <h2>Questions fréquentes</h2>
-      <details><summary>Pagaie est-il gratuit ?</summary><p>Oui, entièrement. Pas de téléchargement, pas de compte, pas d'achat. Les gouttes se gagnent uniquement en course.</p></details>
+      <details><summary>KAYAK'EAU'BéMé est-il gratuit ?</summary><p>Oui, entièrement. Pas de téléchargement, pas de compte, pas d'achat. Les gouttes se gagnent uniquement en course.</p></details>
       <details><summary>Comment je crée ma propre rivière ?</summary><p>Ouvre le tableau à dessin et trace le parcours au doigt ou à la souris. Choisis « Boucle » pour un circuit fermé ou « A → B » pour une descente. Les curseurs règlent la largeur, le courant, les rapides et les portes. Appuie sur « Pagayer » et c'est parti.</p></details>
       <details><summary>Comment on pagaie ?</summary><p>Clavier : Z (ou W) ou ↑ pour pagayer, Q (ou A) / D ou ← / → pour tourner, S ou ↓ pour freiner (rétropagayer), Espace pour un sprint qui vide ton endurance. Manette : gâchette droite pour pagayer, gauche pour freiner, stick gauche pour diriger, A pour sprinter. Sur téléphone, des boutons apparaissent à l'écran.</p></details>
       <details><summary>Comment marche le slalom ?</summary><p>Passe chaque porte verte entre ses deux piquets, dans l'ordre. Toucher un piquet coûte 2 secondes, rater une porte en coûte 50, comme dans les règles du canoë-kayak slalom.</p></details>
-      <details><summary>Je peux jouer à deux ?</summary><p>Oui, en duel sur écran partagé : le joueur 1 utilise ZQSD (ou WASD) et Maj gauche, le joueur 2 les flèches et Maj droite. Deux manettes marchent aussi.</p></details>
+      <details><summary>Je peux jouer à deux ?</summary><p>Oui, avec « Jouer à deux » : l'écran se coupe en deux. En duel, ou à deux contre quatre rivaux. Le joueur 1 utilise ZQSD (ou WASD) et Maj gauche, le joueur 2 les flèches et Maj droite. Deux manettes marchent aussi, et sur tablette chaque joueur a ses boutons de son côté de l'écran.</p></details>
+      <details><summary>C'est quoi les biomes ?</summary><p>Chaque rivière se joue dans un décor : forêt alpine, volcan (la rivière est de la lave !) ou lagon tropical. Choisis-le sur le tableau à dessin.</p></details>
       <details><summary>Ça marche sur téléphone ?</summary><p>Oui, sur Android et iPhone, dans le navigateur, avec des commandes tactiles. Tiens le téléphone à l'horizontale. Tu peux l'ajouter à l'écran d'accueil pour jouer en plein écran.</p></details>
       <details><summary>Mes temps sont-ils sauvegardés ?</summary><p>Oui, sur cet appareil : chaque rivière garde son top 10, ton fantôme et tes rivières enregistrées. Pour partager une rivière, utilise le bouton « Partager » du tableau : le lien contient tout le tracé.</p></details>
       <details><summary>Les rivaux du classement sont de vrais joueurs ?</summary><p>Non : les rivaux sont des kayakistes simulés par le jeu. Le seul vrai joueur du classement, c'est toi (et ton ami en duel).</p></details>
@@ -162,9 +164,9 @@
 
   <footer class="foot">
     <div class="wrap foot-in">
-      <div class="logo small"><span>PAG<em>AIE</em></span></div>
+      <div class="logo small"><span>KAYAK<em>'EAU'</em>BéMé</span></div>
       <nav><a href="#aide">Comment jouer</a> · <a href="#modes">Modes</a> · <a href="#rivieres">Rivières</a> · <a href="#accueil" data-scroll="faq">FAQ</a> · <a href="#stats">Statistiques</a></nav>
-      <p class="muted small">© 2026 Pagaie. Jeu gratuit, tout est enregistré sur ton appareil.</p>
+      <p class="muted small">© 2026 KAYAK'EAU'BéMé. Jeu gratuit, tout est enregistré sur ton appareil.</p>
     </div>
   </footer>
 </section>
@@ -184,6 +186,11 @@
     <div class="seg" id="board-mode">
       <button data-v="loop" class="on">Boucle</button>
       <button data-v="ab">A → B</button>
+    </div>
+    <div class="seg" id="board-biome">
+      <button data-v="foret" class="on">🌲 Forêt</button>
+      <button data-v="lave">🌋 Lave</button>
+      <button data-v="tropical">🌴 Tropical</button>
     </div>
     <input class="board-name" id="board-name" value="Ma rivière" maxlength="28" aria-label="Nom de la rivière">
     <div class="board-actions">
@@ -210,7 +217,7 @@
       <div class="seg wide" id="board-race">
         <button data-v="race" class="on">Course</button>
         <button data-v="trial">Chrono</button>
-        <button data-v="duel">Duel</button>
+        <button data-v="duel">À deux</button>
       </div>
       <button class="btn big full" id="b-go">Pagayer ▸</button>
     </aside>
@@ -319,8 +326,14 @@
   <div id="race-canvas"></div>
   <div class="hud" id="hud"></div>
   <div class="touch" id="touch" hidden>
-    <div class="t-left"><button data-k="left">◀</button><button data-k="right">▶</button></div>
-    <div class="t-right"><button data-k="back" class="sm">Frein</button><button data-k="sprint" class="sm">Sprint</button><button data-k="fwd" class="big">Pagayer</button></div>
+    <div class="tpad" data-p="0">
+      <div class="t-left"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+      <div class="t-right"><button data-k="back" class="sm">Frein</button><button data-k="sprint" class="sm">Sprint</button><button data-k="fwd" class="big">Pagayer</button></div>
+    </div>
+    <div class="tpad p2" data-p="1">
+      <div class="t-left"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+      <div class="t-right"><button data-k="back" class="sm">Frein</button><button data-k="sprint" class="sm">Sprint</button><button data-k="fwd" class="big">Pagayer</button></div>
+    </div>
   </div>
   <button class="pausebtn" id="pause-btn" aria-label="Pause">❚❚</button>
   <div class="overlay" id="pause" hidden>
@@ -337,6 +350,6 @@
 <div class="overlay modal" id="modal" hidden><div class="panel" id="modal-panel"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/app.js?v=1"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>
