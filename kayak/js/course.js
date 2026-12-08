@@ -45,7 +45,7 @@ export function genMeander(seed) {
 
 export function presetDef(p) {
   const pts = p.gen === "loop" ? genLoop(p.seed, p.wiggle || 1) : p.gen === "meander" ? genMeander(p.seed) : genAB(p.seed);
-  return { name: p.name, mode: p.mode, pts, width: p.width, current: p.current, rapids: p.rapids, gates: p.gates, laps: p.laps, size: p.size, seed: p.seed, cliffs: p.cliffs || 0, preset: p.id };
+  return { name: p.name, mode: p.mode, pts, width: p.width, current: p.current, rapids: p.rapids, gates: p.gates, laps: p.laps, size: p.size, seed: p.seed, cliffs: p.cliffs || 0, preset: p.id, biome: p.biome || "foret" };
 }
 export function presetById(id) { const p = PRESETS.find(p => p.id === id); return p && presetDef(p); }
 
@@ -69,6 +69,7 @@ export function dailyDef(date = new Date()) {
   def.laps = 1; def.daily = day;
   def.gates = r() < .5 ? 6 + Math.round(r() * 8) : 0;
   def.current = Math.max(def.current, 30);
+  def.biome = ["foret", "lave", "tropical"][Math.floor(r() * 3)];
   return def;
 }
 
@@ -163,7 +164,7 @@ export function buildCourse(def) {
   const r = rng((def.seed || 7) * 31 + n);
   const sStart = closed ? 0 : EXT, sEnd = closed ? L : L - EXT;
   const raceLen = sEnd - sStart;
-  const W = def.width / 2, rap = (def.rapids || 0) / 100, c0 = (def.current || 0) / 100 * 2.6;
+  const W = def.width / 2, rap = (def.rapids || 0) / 100, c0 = (def.current || 0) / 100 * 3.2;
 
   // zones de rapides
   const zones = [];
@@ -181,7 +182,7 @@ export function buildCourse(def) {
     if (!closed && !def.sprint) { // élargit doucement les prolongements
       const e = Math.max(0, sStart - s[i], s[i] - sEnd) / EXT; w[i] *= 1 + e * .3;
     }
-    cur[i] = c0 * (W / w[i]) + zf * rap * 2.2 * (c0 > 0 || rap > 0 ? 1 : 0);
+    cur[i] = c0 * (W / w[i]) + zf * rap * 2.8 * (c0 > 0 || rap > 0 ? 1 : 0);
     foam[i] = Math.min(1, zf * (.4 + rap) + Math.max(0, cur[i] - 2.2) * .15);
   }
   // hauteurs : l'eau descend en A → B
@@ -315,19 +316,26 @@ export function drawCourse2D(ctx, C, T, opt = {}) {
   if (!C.closed) line(C.sEnd, "#ffffff");
 }
 
+export const BIOME_2D = {
+  foret: { water: "#36c6d0", bank: "rgba(60,140,80,.55)", bg1: "#0f3a35", bg2: "#0a2124", board: "#2aa7b3" },
+  lave: { water: "#ff7a1a", bank: "rgba(70,40,34,.9)", bg1: "#3a1710", bg2: "#140806", board: "#ff6a10" },
+  tropical: { water: "#4ff0dc", bank: "rgba(240,222,160,.75)", bg1: "#0d4c44", bg2: "#08302d", board: "#3fe2cf" },
+};
 export function thumb(canvas, def, opt = {}) {
-  const C = def.n ? def : buildCourse(def);
+  const C = def.n ? def : buildCourse(def); def = C.def;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = canvas.clientWidth || 300, H = canvas.clientHeight || 150;
   canvas.width = W * dpr; canvas.height = H * dpr;
   const ctx = canvas.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, opt.bg1 || "#0f3a35"); g.addColorStop(1, opt.bg2 || "#0a2124");
+  const b2 = BIOME_2D[def.biome] || BIOME_2D.foret;
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, b2.bg1); g.addColorStop(1, b2.bg2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = .08; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
   for (let i = 0; i < W; i += 16) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, H); ctx.stroke(); }
   for (let i = 0; i < H; i += 16) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(W, i); ctx.stroke(); }
   ctx.globalAlpha = 1;
   const T = fitTransform(C, W, H, opt.pad ?? 12);
-  drawCourse2D(ctx, C, T, { bank: "rgba(60,140,80,.55)", water: "#36c6d0", ...opt });
+  const bc = BIOME_2D[C.def.biome] || BIOME_2D.foret;
+  drawCourse2D(ctx, C, T, { bank: bc.bank, water: bc.water, ...opt });
   return C;
 }

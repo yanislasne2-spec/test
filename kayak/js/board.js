@@ -1,12 +1,12 @@
 // Tableau à dessin : on trace la rivière, on règle courant / rapides / portes, on lance la course.
-import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H } from "./course.js";
+import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js";
 import { state, save } from "./data.js";
 
 let cv, ctx, def, course, drawing = null, undo = [], raceMode = "race", app;
 const $ = id => document.getElementById(id);
 
 export function defaultDraft() {
-  return { name: "Ma rivière", mode: "loop", pts: [], width: 14, current: 40, rapids: 30, gates: 0, laps: 2, size: 1, seed: (Math.random() * 1e6) | 0 };
+  return { name: "Ma rivière", mode: "loop", pts: [], width: 14, current: 40, rapids: 30, gates: 0, laps: 2, size: 1, seed: (Math.random() * 1e6) | 0, biome: "foret" };
 }
 
 export function initBoard(a) {
@@ -39,6 +39,7 @@ export function initBoard(a) {
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
 
   document.querySelectorAll("#board-mode button").forEach(b => b.onclick = () => { setMode(b.dataset.v); changed(); });
+  document.querySelectorAll("#board-biome button").forEach(b => b.onclick = () => { def.biome = b.dataset.v; syncSeg("#board-biome", def.biome); changed(); });
   document.querySelectorAll("#board-race button").forEach(b => b.onclick = () => { raceMode = b.dataset.v; syncSeg("#board-race", raceMode); });
   const bindS = (id, key, fmtv, conv = v => +v) => {
     const el = $("s-" + id), lab = $("v-" + id);
@@ -72,7 +73,8 @@ export function initBoard(a) {
     if (!course) return app.toast("Dessine d'abord une rivière.");
     persist();
     const d = JSON.parse(JSON.stringify(def));
-    const mode = raceMode === "duel" ? "duel" : raceMode === "trial" ? (d.gates ? "slalom" : "trial") : "race";
+    if (raceMode === "duel") return app.pickDuo(d);
+    const mode = raceMode === "trial" ? (d.gates ? "slalom" : "trial") : "race";
     app.startRace({ def: d, mode, from: "tableau" });
   };
 }
@@ -92,7 +94,8 @@ export function showBoard(newDef) {
   const setS = (id, v, txt) => { $("s-" + id).value = v; $("v-" + id).textContent = txt; };
   setS("width", def.width, def.width + " m"); setS("current", def.current, def.current + " %"); setS("rapids", def.rapids, def.rapids + " %");
   setS("gates", def.gates, def.gates || "aucune"); setS("scale", Math.round(def.size * 100), "×" + (+def.size).toFixed(2)); setS("laps", def.laps, def.laps);
-  setMode(def.mode); syncSeg("#board-race", raceMode);
+  def.biome ||= "foret";
+  setMode(def.mode); syncSeg("#board-race", raceMode); syncSeg("#board-biome", def.biome);
   $("board-hint").hidden = def.pts.length > 0;
   rebuild(); requestAnimationFrame(draw);
   if (newDef) persist();
@@ -151,7 +154,8 @@ function draw() {
   if (!course) return;
   const k = f.k / mPer;
   const T = { k, X: v => f.ox + v / mPer * f.k, Y: v => f.oy + v / mPer * f.k };
-  drawCourse2D(ctx, course, T, { arrows: true, gateNums: true, bank: "rgba(64,140,82,.55)", water: "#2aa7b3" });
+  const bc = BIOME_2D[def.biome] || BIOME_2D.foret;
+  drawCourse2D(ctx, course, T, { arrows: true, gateNums: true, bank: bc.bank, water: bc.board });
   // drapeaux
   const flag = (i, txt, col) => { const x = T.X(course.x[i]), y = T.Y(course.z[i]); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); ctx.font = "700 12px Saira, sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(txt, x + 9, y - 8); };
   const i0 = course.closed ? 0 : course.s.findIndex(s => s >= course.sStart);
@@ -162,7 +166,7 @@ function draw() {
 // ---------- partage ----------
 export function encodeDef(d) {
   const pts = d.pts.filter((_, i, a) => i % 2 === 0 || i === a.length - 1).map(([x, y]) => [Math.round(x), Math.round(y)]);
-  const o = { n: d.name, m: d.mode, p: pts, w: d.width, c: d.current, r: d.rapids, g: d.gates, l: d.laps, s: d.size, sd: d.seed };
+  const o = { n: d.name, m: d.mode, p: pts, w: d.width, c: d.current, r: d.rapids, g: d.gates, l: d.laps, s: d.size, sd: d.seed, b: d.biome };
   return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 export function decodeDef(str) {
@@ -172,6 +176,6 @@ export function decodeDef(str) {
     const num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d;
     return { name: String(o.n || "Rivière partagée").slice(0, 28), mode: o.m === "ab" ? "ab" : "loop",
       pts: o.p.slice(0, 600).map(([x, y]) => [num(x, 0, BOARD_W, 0), num(y, 0, BOARD_H, 0)]),
-      width: num(o.w, 8, 30, 14), current: num(o.c, 0, 100, 40), rapids: num(o.r, 0, 100, 30), gates: num(o.g, 0, 24, 0) | 0, laps: num(o.l, 1, 5, 1) | 0, size: num(o.s, .6, 1.6, 1), seed: num(o.sd, 0, 1e9, 1) | 0 };
+      width: num(o.w, 8, 30, 14), current: num(o.c, 0, 100, 40), rapids: num(o.r, 0, 100, 30), gates: num(o.g, 0, 24, 0) | 0, laps: num(o.l, 1, 5, 1) | 0, size: num(o.s, .6, 1.6, 1), seed: num(o.sd, 0, 1e9, 1) | 0, biome: ["foret", "lave", "tropical"].includes(o.b) ? o.b : "foret" };
   } catch { return null; }
 }

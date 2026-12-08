@@ -63,7 +63,7 @@ class Spray {
     const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d");
     const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.5, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = g; x.fillRect(0, 0, 32, 32);
-    this.pts = new THREE.Points(this.geo, new THREE.PointsMaterial({ color: 0xf3fbfb, size: .2, map: new THREE.CanvasTexture(c), transparent: true, opacity: .9, depthWrite: false }));
+    this.pts = new THREE.Points(this.geo, new THREE.PointsMaterial({ color: scene.userData.spray || 0xf3fbfb, size: .22, map: new THREE.CanvasTexture(c), transparent: true, opacity: .9, depthWrite: false }));
     this.pts.frustumCulled = false; this.pts.renderOrder = 3; scene.add(this.pts);
     for (let k = 0; k < n; k++) this.p[k * 3 + 1] = -9999;
   }
@@ -91,11 +91,12 @@ export class Race {
     this.demo = this.mode === "demo";
     this.C = opts.course || buildCourse(opts.def);
     this.world = buildWorld(this.C);
-    this.scene = this.world.scene;
+    this.scene = this.world.scene; this.scene.userData.spray = this.world.biome.spray;
     const dprMax = this.demo ? 1.25 : (matchMedia("(pointer:coarse)").matches ? 1.5 : 1.75);
     this.renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprMax));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.views0Far = 4000;
     root.innerHTML = ""; root.appendChild(this.renderer.domElement);
     this.spray = new Spray(this.scene);
     this.sound = this.demo ? null : new Sound();
@@ -103,12 +104,12 @@ export class Race {
     this.rand = rng(opts.seed || 12345);
     this.setupBoats();
     this.players = this.boats.filter(b => b.player != null);
-    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 2000), camMode: opts.camMode || 0, k, camPos: null }));
+    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: opts.camMode || 0, k, camPos: null }));
     this.buildHud();
     this.t = 0; this.raceT = -3.2; this.state = "countdown"; this.paused = false; this.lastCount = 4;
     this.endTimer = null; this.done = false;
     this.onResize = () => this.resize(); addEventListener("resize", this.onResize); this.resize();
-    this.touch = { fwd: 0, back: 0, left: 0, right: 0, sprint: 0 };
+    this.touch = [0, 1].map(() => ({ fwd: 0, back: 0, left: 0, right: 0, sprint: 0 }));
     this.onKey = e => {
       if (this.demo || this.done) return;
       if (e.code === "Escape" || e.code === "KeyP") { this.paused ? this.o.onResume?.() : this.o.onPause?.(); }
@@ -150,6 +151,7 @@ export class Race {
     else if (this.mode === "duel") {
       mk(o.boat, { player: 0, name: "Joueur 1", color: "#FF7A1A", label: "J1", labelColor: "#FF7A1A" });
       mk(o.boat2 || o.boat, { player: 1, name: "Joueur 2", color: "#2BD4C4", label: "J2", labelColor: "#2BD4C4" });
+      if (o.withAI) ai(4);
     } else {
       mk(o.boat, { player: 0, name: o.boat.name || "Toi", color: "#FF7A1A" });
       if (!solo) ai(this.mode === "sprint" ? 4 : this.mode === "cross" ? 3 : 5);
@@ -185,7 +187,7 @@ export class Race {
     const h = this.hudRoot; h.innerHTML = ""; h.classList.toggle("duel", this.mode === "duel");
     if (this.demo) return;
     const solo = ["trial", "slalom", "daily"].includes(this.mode);
-    const C = this.C;
+    const C = this.C, o2 = this.o;
     this.views.forEach(v => {
       const el = document.createElement("div"); el.className = "hud-view"; h.appendChild(el);
       el.innerHTML = `
@@ -196,7 +198,7 @@ export class Race {
         </div>
         <div class="hud-tc"><div class="hud-time">0.00</div><div class="hud-sub"></div></div>
         <canvas class="hud-map"></canvas>
-        ${solo || this.mode === "duel" ? "" : `<div class="hud-board"></div>`}
+        ${solo || (this.mode === "duel" && !o2.withAI) ? "" : `<div class="hud-board"></div>`}
         <div class="hud-bl"><div class="hud-box speed"><span>km/h</span><b class="h-spd">0</b><div class="stam"><i></i></div></div></div>
         <div class="hud-msg"></div>
         ${this.mode === "duel" ? `<div class="hud-tag" style="color:${v.boat.color}">${v.boat.name}</div>` : ""}`;
@@ -247,7 +249,8 @@ export class Race {
     for (const b of this.players) {
       const sch = this.mode === "duel" ? (b.player === 0 ? SCHEMES.p1 : SCHEMES.p2) : SCHEMES.solo;
       let fwd = any(sch.fwd) ? 1 : 0, back = any(sch.back) ? 1 : 0, steer = (any(sch.left) ? 1 : 0) - (any(sch.right) ? 1 : 0), sprint = any(sch.sprint) ? 1 : 0;
-      if (b.player === 0) { fwd = Math.max(fwd, this.touch.fwd); back = Math.max(back, this.touch.back); steer += this.touch.left - this.touch.right; sprint = Math.max(sprint, this.touch.sprint); }
+      const T = this.touch[b.player] || this.touch[0];
+      fwd = Math.max(fwd, T.fwd); back = Math.max(back, T.back); steer += T.left - T.right; sprint = Math.max(sprint, T.sprint);
       const gp = pads[b.player];
       if (gp) {
         const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0, ax = gp.axes[0] || 0;
@@ -315,20 +318,20 @@ export class Race {
     b.sprinting = sprinting;
     b.stam = clamp(b.stam + (sprinting ? -.3 : .11) * dt, 0, 1);
     const mul = (b.skill || 1) * (b.rubber || 1) * (b.finished && b.player != null ? .5 : 1);
-    const vmax = H.vmax * mul * (sprinting ? 1.17 : 1);
-    if (inp.fwd > 0) uf += H.accel * inp.fwd * (sprinting ? 1.35 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
+    const vmax = H.vmax * mul * (sprinting ? 1.22 : 1);
+    if (inp.fwd > 0) uf += H.accel * inp.fwd * (sprinting ? 1.5 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
     if (inp.back > 0) uf -= (uf > 0 ? H.accel * 1.5 : (uf > -1.6 ? H.accel * .7 : 0)) * inp.back * dt;
     uf -= uf * .16 * dt;
     ul *= Math.exp(-H.grip * dt);
     // direction : un kayak tourne même à l'arrêt (appel), mais moins vite
     const sgn = uf < -.4 ? -1 : 1;
-    const tgt = inp.steer * H.turn * (.5 + .5 * Math.min(1, Math.abs(uf) / 3)) * sgn;
-    b.w += (tgt - b.w) * Math.min(1, 5 * dt);
+    const tgt = inp.steer * H.turn * (.72 + .28 * Math.min(1, Math.abs(uf) / 3)) * sgn;
+    b.w += (tgt - b.w) * Math.min(1, (b.ai ? 7 : 12) * dt);
     // le courant fait pivoter un bateau en travers
     const cross = Math.sin(wrapA(Math.atan2(L.tx, L.tz) - b.a));
     b.w -= cross * L.cur * .05 * dt * (1 - Math.abs(inp.steer));
     b.a = wrapA(b.a + b.w * dt);
-    uf -= Math.abs(inp.steer) * .3 * Math.max(0, uf) * dt;
+    uf -= Math.abs(inp.steer) * .12 * Math.max(0, uf) * dt;
     const na = Math.sin(b.a), nc = Math.cos(b.a);
     const flowOn = this.state === "countdown" ? 0 : 1;
     b.vx = na * uf + nc * ul + fx * flowOn; b.vz = nc * uf - na * ul + fz * flowOn;
@@ -464,7 +467,7 @@ export class Race {
     const s = Math.sin(b.a), c = Math.cos(b.a);
     const spd = Math.hypot(b.vx, b.vz);
     const far = v.camMode === 1, low = v.camMode === 2;
-    const back = (far ? 11 : low ? 3.2 : 6.2) + b.H.len * .35 + spd * .15, up = far ? 5.5 : low ? 1.25 : 2.7;
+    const back = (far ? 10 : low ? 3 : 5.2) + b.H.len * .3 + spd * .12, up = far ? 5 : low ? 1.2 : 2.4;
     const tx = b.x - s * back, tz = b.z - c * back;
     let ty = b.y + up;
     const ground = this.world.yAt(tx, tz) + 1;
@@ -474,8 +477,14 @@ export class Race {
     v.camPos.x += (tx - v.camPos.x) * k; v.camPos.y += (ty - v.camPos.y) * k; v.camPos.z += (tz - v.camPos.z) * k;
     cam.position.copy(v.camPos);
     if (b.bump > 0) { cam.position.x += (this.rand() - .5) * b.bump * .25; cam.position.y += (this.rand() - .5) * b.bump * .25; b.bump = Math.max(0, b.bump - dt * 2.5); }
-    cam.lookAt(b.x + s * 4, b.y + (low ? .9 : 1.1), b.z + c * 4);
-    cam.fov = 60 + Math.min(12, spd * 1.1) + (b.sprinting ? 4 : 0); cam.updateProjectionMatrix();
+    cam.lookAt(b.x + s * 5, b.y + (low ? .9 : 1.1), b.z + c * 5);
+    // la caméra penche dans les virages et s'élargit avec la vitesse
+    v.roll = (v.roll || 0) + (-b.w * .045 - (v.roll || 0)) * Math.min(1, 6 * dt);
+    cam.rotateZ(v.roll);
+    if (b.loc?.foam > .3) { cam.position.y += Math.sin(this.t * 31) * .04 * b.loc.foam; }
+    const fov = 62 + Math.min(18, spd * 1.4) + (b.sprinting ? 7 : 0);
+    v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
+    cam.fov = v.fov; cam.updateProjectionMatrix();
   }
   demoCam(v, dt) {
     const lead = this.boats.slice().sort((a, b) => b.progress - a.progress)[0];
@@ -519,7 +528,7 @@ export class Race {
 
     this.animateBoats(dt);
     this.spray.update(dt);
-    this.world.update(this.t);
+    this.world.update(this.t, this.views[0].cam);
     if (this.ghost) this.updateGhost();
     if (!this.demo && this.state === "racing" && this.players[0] && !this.players[0].finished) {
       this.recT = (this.recT || 0) + dt;
