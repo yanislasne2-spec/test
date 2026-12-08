@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pagaie — Dessine ta rivière et pagaie-la gratuitement !</title>
+<meta name="description" content="Pagaie est un jeu de course de kayak gratuit dans le navigateur. Dessine n'importe quelle rivière, elle devient un parcours en 3D en quelques secondes : courant, rapides, rochers et portes de slalom. Construis ton kayak, bats le défi du jour et défie un ami en écran partagé. Sans téléchargement, sans compte.">
+<meta name="theme-color" content="#061215">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pagaie">
+<meta property="og:title" content="Pagaie — Dessine ta rivière et pagaie-la">
+<meta property="og:description" content="Jeu de course de kayak gratuit : dessine une rivière, elle devient un parcours 3D. Slalom, descente, sprint, défi du jour.">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&family=Saira+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<div id="rotate" class="rotate" hidden>
+  <div><b>Tourne ton téléphone</b><p>Le parcours se joue à l'horizontale : mets ton téléphone sur le côté.</p>
+  <button class="btn ghost" id="rotate-skip">Continuer en vertical</button></div>
+</div>
+
+<!-- ============ BARRE DU HAUT ============ -->
+<header class="topbar" id="topbar">
+  <a class="logo" href="#accueil" aria-label="Pagaie, accueil">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 27c6-3 22-3 28 0-6 4-22 4-28 0z" fill="var(--accent)"/><path d="M8 9l24 22" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="8.5" cy="9.5" rx="2.6" ry="5" transform="rotate(-48 8.5 9.5)" fill="var(--aqua)"/><ellipse cx="31.5" cy="30.5" rx="2.6" ry="5" transform="rotate(-48 31.5 30.5)" fill="var(--aqua)"/></svg>
+    <span>PAG<em>AIE</em></span>
+  </a>
+  <nav class="mainnav">
+    <a href="#accueil" data-nav="accueil">Accueil</a>
+    <a href="#modes" data-nav="modes">Tous les modes</a>
+    <a href="#garage" data-nav="garage">Garage</a>
+    <a href="#rivieres" data-nav="rivieres">Rivières</a>
+    <a href="#boutique" data-nav="boutique">Boutique</a>
+  </nav>
+  <div class="topright">
+    <button class="coins" id="coins-btn" title="Tes gouttes : gagne-les en course"><i class="drop"></i><b id="coins">0</b></button>
+    <button class="burger" id="burger" aria-label="Menu">☰</button>
+  </div>
+</header>
+
+<aside class="drawer" id="drawer" hidden>
+  <button class="drawer-x" id="drawer-x" aria-label="Fermer">×</button>
+  <h4>Pagayer</h4>
+  <a href="#modes">Tous les modes</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duel">Duel à deux</a>
+  <h4>Rivières</h4>
+  <a href="#rivieres">Rivières célèbres</a><a href="#rivieres" data-tab="miennes">Mes rivières</a>
+  <h4>Toi</h4>
+  <a href="#garage">Garage</a><a href="#atelier">Atelier kayak</a><a href="#boutique">Boutique</a><a href="#stats">Statistiques</a>
+  <h4>Aide</h4>
+  <a href="#aide">Comment jouer</a><a href="#accueil" data-scroll="faq">FAQ</a><a href="#accueil" data-scroll="apropos">À propos</a>
+</aside>
+
+<main id="app">
+
+<!-- ============ ACCUEIL ============ -->
+<section class="screen" id="screen-accueil">
+  <div class="hero">
+    <div class="hero-3d" id="hero-3d"></div>
+    <div class="hero-shade"></div>
+    <div class="hero-copy">
+      <p class="kicker"><span class="pill live">Saison 1</span> Eaux vives</p>
+      <h1>Dessine ta rivière,<br>construis ton kayak,<br><em>pagaie.</em></h1>
+      <p class="lead">Trace n'importe quelle rivière et descends-la tout de suite en 3D.<br>Construis ton bateau, bats le chrono du jour ou défie un ami.</p>
+      <div class="cta">
+        <a class="btn big" href="#tableau">Dessiner une rivière</a>
+        <a class="btn big ghost" href="#atelier">Construire un kayak</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="grid-top">
+      <article class="card daily" id="daily-card">
+        <div class="card-art" id="daily-art"></div>
+        <div class="card-body">
+          <p class="eyebrow">Défi du jour · chrono à battre</p>
+          <h2>Tu vas vite comment ?</h2>
+          <p class="muted">Une nouvelle rivière chaque jour, la même pour tout le monde. Bats les rivaux et ton propre fantôme.</p>
+          <div class="stats3">
+            <div><span>Record des rivaux</span><b id="daily-record">—</b></div>
+            <div><span>Ton meilleur</span><b id="daily-best">—</b></div>
+            <div><span>Nouvelle rivière dans</span><b id="daily-next">—</b></div>
+          </div>
+          <div class="row">
+            <button class="btn" data-launch="daily">Faire un temps</button>
+            <button class="btn ghost" id="daily-board-btn">Classement</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card side" id="resume-card" hidden>
+        <p class="eyebrow">Tableau à dessin</p>
+        <h3>Reprends ta rivière</h3>
+        <p class="muted">Ta dernière rivière est toujours sur le tableau.</p>
+        <div class="mini-art" id="resume-art"></div>
+        <a class="btn" href="#tableau">Continuer</a>
+      </article>
+
+      <article class="card side">
+        <p class="eyebrow">Tableau à dessin</p>
+        <h3>Dessine ta rivière</h3>
+        <p class="muted">Trace un parcours au doigt ou à la souris, puis descends-le tout de suite. Une minute à peine.</p>
+        <a class="btn" href="#tableau">Dessiner</a>
+      </article>
+
+      <article class="card side duel">
+        <p class="eyebrow">À deux</p>
+        <h3>Défie un ami</h3>
+        <p class="muted">Écran partagé sur le même clavier ou deux manettes. Même rivière, même départ.</p>
+        <div class="row"><button class="btn" data-launch="duel">Duel</button><button class="btn ghost" data-launch="cross">Kayak-cross</button></div>
+      </article>
+
+      <article class="card side shopcard">
+        <p class="eyebrow"><span class="pill">Nouveau</span> Boutique</p>
+        <h3>Nouveaux bateaux</h3>
+        <p class="muted">Kayak de mer, va'a, raft… et même une baignoire. Tout se débloque avec les gouttes gagnées en course.</p>
+        <a class="btn" href="#boutique">Ouvrir la boutique</a>
+      </article>
+    </div>
+
+    <div class="section-head"><h2>Toutes les façons de pagayer</h2><a href="#modes" class="link">Tous les modes ›</a></div>
+    <div class="modes" id="home-modes"></div>
+
+    <div class="section-head"><h2>Nouveautés</h2></div>
+    <div class="news">
+      <article class="card news-item"><p class="eyebrow">Nouveau mode</p><h3>Slalom en portes</h3><p class="muted">Des portes vertes à franchir dans l'ordre. Touche un piquet : +2 s. Rate une porte : +50 s. Comme en vrai.</p><button class="btn small" data-launch="slalom">Essayer</button></article>
+      <article class="card news-item"><p class="eyebrow">Atelier</p><h3>Peins ton kayak</h3><p class="muted">Coque, pont, bande, gilet, casque et pagaie : chaque couleur se règle, puis ton bateau part en course.</p><a class="btn small" href="#atelier">Ouvrir l'atelier</a></article>
+      <article class="card news-item"><p class="eyebrow">Mise à jour</p><h3>Rapides et rochers</h3><p class="muted">Le courant accélère dans les passages étroits. L'écume indique les rapides, les rochers ne pardonnent pas.</p><a class="btn small" href="#aide">Comment jouer</a></article>
+    </div>
+
+    <section class="seo" id="apropos">
+      <h2>Pagaie, le jeu de course de kayak à dessiner</h2>
+      <p>Pagaie est un jeu de kayak gratuit qui tourne dans le navigateur. Dessine une rivière sur le tableau : elle devient un parcours en 3D en quelques secondes, avec ses berges, son courant, ses rapides, ses rochers et, si tu le veux, ses portes de slalom. Descends-la avec l'un des bateaux du garage ou avec le kayak que tu as construit toi-même. Ça marche sur ordinateur et sur téléphone, sans rien installer.</p>
+      <div class="seo-grid">
+        <div><h3>Tableau à dessin</h3><p>Une boucle pour un stade d'eau vive, ou un tracé de A à B pour une vraie descente. Règle la largeur, la force du courant, la quantité de rapides et le nombre de portes.</p></div>
+        <div><h3>Bateaux et atelier</h3><p>Quatre bateaux sont offerts dès le départ : kayak de slalom, kayak de descente, canoë C1 et sit-on-top. Les autres se débloquent avec les gouttes gagnées en course.</p></div>
+        <div><h3>Chronos et fantômes</h3><p>Chaque rivière garde ses meilleurs temps, et ton meilleur passage revient en fantôme pour que tu le battes.</p></div>
+        <div><h3>À deux sur le même écran</h3><p>Le duel coupe l'écran en deux : ZQSD contre les flèches, ou deux manettes.</p></div>
+      </div>
+    </section>
+
+    <section class="faq" id="faq">
+      <h2>Questions fréquentes</h2>
+      <details><summary>Pagaie est-il gratuit ?</summary><p>Oui, entièrement. Pas de téléchargement, pas de compte, pas d'achat. Les gouttes se gagnent uniquement en course.</p></details>
+      <details><summary>Comment je crée ma propre rivière ?</summary><p>Ouvre le tableau à dessin et trace le parcours au doigt ou à la souris. Choisis « Boucle » pour un circuit fermé ou « A → B » pour une descente. Les curseurs règlent la largeur, le courant, les rapides et les portes. Appuie sur « Pagayer » et c'est parti.</p></details>
+      <details><summary>Comment on pagaie ?</summary><p>Clavier : Z (ou W) ou ↑ pour pagayer, Q (ou A) / D ou ← / → pour tourner, S ou ↓ pour freiner (rétropagayer), Espace pour un sprint qui vide ton endurance. Manette : gâchette droite pour pagayer, gauche pour freiner, stick gauche pour diriger, A pour sprinter. Sur téléphone, des boutons apparaissent à l'écran.</p></details>
+      <details><summary>Comment marche le slalom ?</summary><p>Passe chaque porte verte entre ses deux piquets, dans l'ordre. Toucher un piquet coûte 2 secondes, rater une porte en coûte 50, comme dans les règles du canoë-kayak slalom.</p></details>
+      <details><summary>Je peux jouer à deux ?</summary><p>Oui, en duel sur écran partagé : le joueur 1 utilise ZQSD (ou WASD) et Maj gauche, le joueur 2 les flèches et Maj droite. Deux manettes marchent aussi.</p></details>
+      <details><summary>Ça marche sur téléphone ?</summary><p>Oui, sur Android et iPhone, dans le navigateur, avec des commandes tactiles. Tiens le téléphone à l'horizontale. Tu peux l'ajouter à l'écran d'accueil pour jouer en plein écran.</p></details>
+      <details><summary>Mes temps sont-ils sauvegardés ?</summary><p>Oui, sur cet appareil : chaque rivière garde son top 10, ton fantôme et tes rivières enregistrées. Pour partager une rivière, utilise le bouton « Partager » du tableau : le lien contient tout le tracé.</p></details>
+      <details><summary>Les rivaux du classement sont de vrais joueurs ?</summary><p>Non : les rivaux sont des kayakistes simulés par le jeu. Le seul vrai joueur du classement, c'est toi (et ton ami en duel).</p></details>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="logo small"><span>PAG<em>AIE</em></span></div>
+      <nav><a href="#aide">Comment jouer</a> · <a href="#modes">Modes</a> · <a href="#rivieres">Rivières</a> · <a href="#accueil" data-scroll="faq">FAQ</a> · <a href="#stats">Statistiques</a></nav>
+      <p class="muted small">© 2026 Pagaie. Jeu gratuit, tout est enregistré sur ton appareil.</p>
+    </div>
+  </footer>
+</section>
+
+<!-- ============ TOUS LES MODES ============ -->
+<section class="screen" id="screen-modes" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Tous les modes</h1><p class="muted">Choisis ta façon de pagayer.</p></div>
+    <div class="modes big" id="all-modes"></div>
+  </div>
+</section>
+
+<!-- ============ TABLEAU A DESSIN ============ -->
+<section class="screen board-screen" id="screen-tableau" hidden>
+  <div class="board-bar">
+    <a href="#accueil" class="back">‹</a>
+    <div class="seg" id="board-mode">
+      <button data-v="loop" class="on">Boucle</button>
+      <button data-v="ab">A → B</button>
+    </div>
+    <input class="board-name" id="board-name" value="Ma rivière" maxlength="28" aria-label="Nom de la rivière">
+    <div class="board-actions">
+      <button class="btn small ghost" id="b-undo" title="Annuler">↶</button>
+      <button class="btn small ghost" id="b-clear">Effacer</button>
+      <button class="btn small ghost" id="b-random">Au hasard</button>
+      <button class="btn small ghost" id="b-save">Enregistrer</button>
+      <button class="btn small ghost" id="b-share">Partager</button>
+    </div>
+  </div>
+  <div class="board-main">
+    <div class="board-canvas-wrap">
+      <canvas id="board-canvas"></canvas>
+      <p class="board-hint" id="board-hint">Trace ta rivière avec la souris ou le doigt</p>
+      <div class="board-info" id="board-info"></div>
+    </div>
+    <aside class="board-panel">
+      <label class="slider"><span>Largeur <b id="v-width"></b></span><input type="range" id="s-width" min="8" max="30" step="1"></label>
+      <label class="slider"><span>Courant <b id="v-current"></b></span><input type="range" id="s-current" min="0" max="100" step="5"></label>
+      <label class="slider"><span>Rapides &amp; rochers <b id="v-rapids"></b></span><input type="range" id="s-rapids" min="0" max="100" step="5"></label>
+      <label class="slider"><span>Portes de slalom <b id="v-gates"></b></span><input type="range" id="s-gates" min="0" max="24" step="1"></label>
+      <label class="slider"><span>Échelle <b id="v-scale"></b></span><input type="range" id="s-scale" min="60" max="160" step="5"></label>
+      <label class="slider" id="laps-wrap"><span>Tours <b id="v-laps"></b></span><input type="range" id="s-laps" min="1" max="5" step="1"></label>
+      <div class="seg wide" id="board-race">
+        <button data-v="race" class="on">Course</button>
+        <button data-v="trial">Chrono</button>
+        <button data-v="duel">Duel</button>
+      </div>
+      <button class="btn big full" id="b-go">Pagayer ▸</button>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ ATELIER ============ -->
+<section class="screen" id="screen-atelier" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#garage" class="back">‹ Garage</a><h1>Atelier kayak</h1><p class="muted">Choisis une coque, peins-la, donne-lui un nom.</p></div>
+    <div class="builder">
+      <div class="builder-view card"><div id="builder-3d"></div><div class="builder-stats" id="builder-stats"></div></div>
+      <div class="builder-panel card">
+        <h3>Coque</h3>
+        <div class="hulls" id="hulls"></div>
+        <h3>Couleurs</h3>
+        <div class="colors" id="colors"></div>
+        <h3>Finitions</h3>
+        <div class="row wrapr">
+          <label class="check"><input type="checkbox" id="opt-stripe"> Bande sur le pont</label>
+          <label class="field">Nom <input id="opt-name" maxlength="18"></label>
+          <label class="field">Numéro <input id="opt-num" maxlength="3" inputmode="numeric"></label>
+        </div>
+        <div class="row">
+          <button class="btn" id="builder-save">Enregistrer au garage</button>
+          <button class="btn ghost" id="builder-race">Enregistrer et pagayer</button>
+        </div>
+        <p class="muted small" id="builder-msg"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GARAGE ============ -->
+<section class="screen" id="screen-garage" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Garage</h1><p class="muted">Tes bateaux. Celui qui est sélectionné part en course.</p></div>
+    <div class="row"><a class="btn" href="#atelier">+ Nouveau kayak</a><a class="btn ghost" href="#boutique">Boutique</a></div>
+    <div class="garage" id="garage-list"></div>
+  </div>
+</section>
+
+<!-- ============ BOUTIQUE ============ -->
+<section class="screen" id="screen-boutique" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Boutique</h1><p class="muted">Tout s'achète avec des gouttes, gagnées en course. Pas d'argent réel.</p></div>
+    <article class="card reward" id="reward-card">
+      <div><p class="eyebrow">Récompense du jour</p><h3 id="reward-title">+100 gouttes</h3><p class="muted" id="reward-text">Reviens chaque jour : la série augmente la récompense.</p></div>
+      <button class="btn" id="reward-btn">Récupérer</button>
+    </article>
+    <div class="shop" id="shop-list"></div>
+  </div>
+</section>
+
+<!-- ============ RIVIERES ============ -->
+<section class="screen" id="screen-rivieres" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Rivières</h1><p class="muted">Des parcours prêts à descendre, et ceux que tu as dessinés.</p></div>
+    <div class="seg" id="rivers-tab"><button data-v="celebres" class="on">Rivières célèbres</button><button data-v="miennes">Mes rivières</button></div>
+    <div class="rivers" id="rivers-list"></div>
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<section class="screen" id="screen-stats" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Statistiques</h1></div>
+    <div class="statgrid" id="stats-grid"></div>
+  </div>
+</section>
+
+<!-- ============ AIDE ============ -->
+<section class="screen" id="screen-aide" hidden>
+  <div class="wrap narrow">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Comment jouer</h1></div>
+    <div class="card prose">
+      <h3>1. Dessine</h3>
+      <p>Sur le tableau, trace ta rivière d'un seul geste. En mode <b>Boucle</b>, le tracé se referme tout seul (comme un stade d'eau vive). En mode <b>A → B</b>, l'eau descend du point de départ vers l'arrivée.</p>
+      <h3>2. Règle</h3>
+      <p><b>Courant</b> : il te pousse vers l'aval et accélère quand la rivière se resserre. <b>Rapides</b> : zones d'écume, plus rapides et semées de rochers. <b>Portes</b> : chaque porte verte doit être franchie entre ses piquets.</p>
+      <h3>3. Pagaie</h3>
+      <table class="keys">
+        <tr><th></th><th>Clavier</th><th>Manette</th><th>Tactile</th></tr>
+        <tr><td>Pagayer</td><td>Z / W / ↑</td><td>Gâchette droite</td><td>Bouton « Pagayer »</td></tr>
+        <tr><td>Tourner</td><td>Q / A / D · ← / →</td><td>Stick gauche</td><td>Boutons ◀ ▶</td></tr>
+        <tr><td>Freiner / reculer</td><td>S / ↓</td><td>Gâchette gauche</td><td>Bouton « Frein »</td></tr>
+        <tr><td>Sprint</td><td>Espace (Maj en duel)</td><td>A</td><td>Bouton « Sprint »</td></tr>
+        <tr><td>Pause</td><td>Échap / P</td><td>Start</td><td>Bouton ❚❚</td></tr>
+        <tr><td>Caméra</td><td>C</td><td>Y</td><td>—</td></tr>
+      </table>
+      <h3>Conseils</h3>
+      <ul>
+        <li>Le sprint vide la barre d'endurance ; elle se recharge quand tu pagaies normalement.</li>
+        <li>Tourner fort freine le bateau : anticipe les virages, prends l'intérieur.</li>
+        <li>Les berges et les rochers cassent ta vitesse. Dans les rapides, vise les veines d'eau lisse.</li>
+        <li>En slalom : piquet touché +2 s, porte manquée +50 s.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ COURSE ============ -->
+<div id="race" class="race" hidden>
+  <div id="race-canvas"></div>
+  <div class="hud" id="hud"></div>
+  <div class="touch" id="touch" hidden>
+    <div class="t-left"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+    <div class="t-right"><button data-k="back" class="sm">Frein</button><button data-k="sprint" class="sm">Sprint</button><button data-k="fwd" class="big">Pagayer</button></div>
+  </div>
+  <button class="pausebtn" id="pause-btn" aria-label="Pause">❚❚</button>
+  <div class="overlay" id="pause" hidden>
+    <div class="panel"><h2>Pause</h2>
+      <button class="btn full" id="p-resume">Reprendre</button>
+      <button class="btn ghost full" id="p-restart">Recommencer</button>
+      <button class="btn ghost full" id="p-edit">Modifier la rivière</button>
+      <button class="btn ghost full" id="p-quit">Quitter</button>
+    </div>
+  </div>
+  <div class="overlay" id="results" hidden><div class="panel wide" id="results-panel"></div></div>
+</div>
+
+<div class="overlay modal" id="modal" hidden><div class="panel" id="modal-panel"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>

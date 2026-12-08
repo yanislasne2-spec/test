@@ -1,0 +1,710 @@
+// Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
+import { THREE, buildWorld, makeBoat } from "./world.js";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js";
+import { HULLS, RIVALS, fmt } from "./data.js";
+
+const TAU = Math.PI * 2;
+const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- entrées ----------
+const keys = new Set();
+let keysBound = false;
+function bindKeys() {
+  if (keysBound) return; keysBound = true;
+  addEventListener("keydown", e => { keys.add(e.code); if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && document.body.classList.contains("racing")) e.preventDefault(); });
+  addEventListener("keyup", e => keys.delete(e.code));
+  addEventListener("blur", () => keys.clear());
+}
+const SCHEMES = {
+  solo: { fwd: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], sprint: ["Space", "ShiftLeft", "ShiftRight"] },
+  p1: { fwd: ["KeyW"], back: ["KeyS"], left: ["KeyA"], right: ["KeyD"], sprint: ["ShiftLeft", "Space"] },
+  p2: { fwd: ["ArrowUp"], back: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"], sprint: ["ShiftRight", "Enter", "Numpad0"] },
+};
+const any = list => list.some(k => keys.has(k));
+
+// ---------- son ----------
+class Sound {
+  constructor() {
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; return; }
+    const c = this.ctx, len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = last * 3.2; }
+    this.noise = buf;
+    this.master = c.createGain(); this.master.gain.value = .6; this.master.connect(c.destination);
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    this.riverF = c.createBiquadFilter(); this.riverF.type = "lowpass"; this.riverF.frequency.value = 700;
+    this.riverG = c.createGain(); this.riverG.gain.value = .0;
+    src.connect(this.riverF).connect(this.riverG).connect(this.master); src.start();
+    const w = new Float32Array(c.sampleRate * .25); for (let i = 0; i < w.length; i++) w[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / w.length, 2);
+    this.splashBuf = c.createBuffer(1, w.length, c.sampleRate); this.splashBuf.copyToChannel(w, 0);
+  }
+  river(level) { if (!this.ctx) return; this.riverG.gain.setTargetAtTime(.12 + level * .35, this.ctx.currentTime, .3); this.riverF.frequency.setTargetAtTime(500 + level * 1500, this.ctx.currentTime, .3); }
+  splash(vol = .3, freq = 1800) {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const s = this.ctx.createBufferSource(); s.buffer = this.splashBuf; s.playbackRate.value = .8 + Math.random() * .5;
+    const f = this.ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = .7;
+    const g = this.ctx.createGain(); g.gain.value = vol; s.connect(f).connect(g).connect(this.master); s.start();
+  }
+  beep(freq = 660, dur = .15, vol = .25) {
+    if (!this.ctx) return; const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = "square"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, this.ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, this.ctx.currentTime + dur); o.connect(g).connect(this.master); o.start(); o.stop(this.ctx.currentTime + dur);
+  }
+  thud() { this.splash(.5, 300); }
+  resume() { this.ctx?.resume?.(); }
+  stop() { try { this.ctx?.close(); } catch { } }
+}
+
+// ---------- particules ----------
+class Spray {
+  constructor(scene, n = 700) {
+    this.n = n; this.i = 0;
+    this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.life = new Float32Array(n);
+    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute("position", new THREE.BufferAttribute(this.p, 3));
+    const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d");
+    const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(.5, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    this.pts = new THREE.Points(this.geo, new THREE.PointsMaterial({ color: 0xf3fbfb, size: .2, map: new THREE.CanvasTexture(c), transparent: true, opacity: .9, depthWrite: false }));
+    this.pts.frustumCulled = false; this.pts.renderOrder = 3; scene.add(this.pts);
+    for (let k = 0; k < n; k++) this.p[k * 3 + 1] = -9999;
+  }
+  emit(x, y, z, vx, vy, vz, life = .7) {
+    const k = this.i = (this.i + 1) % this.n;
+    this.p[k * 3] = x; this.p[k * 3 + 1] = y; this.p[k * 3 + 2] = z; this.v[k * 3] = vx; this.v[k * 3 + 1] = vy; this.v[k * 3 + 2] = vz; this.life[k] = life;
+  }
+  update(dt) {
+    for (let k = 0; k < this.n; k++) {
+      if (this.life[k] <= 0) continue;
+      this.life[k] -= dt;
+      if (this.life[k] <= 0) { this.p[k * 3 + 1] = -9999; continue; }
+      this.v[k * 3 + 1] -= 9 * dt;
+      this.p[k * 3] += this.v[k * 3] * dt; this.p[k * 3 + 1] += this.v[k * 3 + 1] * dt; this.p[k * 3 + 2] += this.v[k * 3 + 2] * dt;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+}
+
+// ---------- course ----------
+export class Race {
+  constructor(root, hudRoot, opts) {
+    this.root = root; this.hudRoot = hudRoot; this.o = opts;
+    this.mode = opts.mode; // race | trial | slalom | daily | sprint | cross | duel | demo
+    this.demo = this.mode === "demo";
+    this.C = opts.course || buildCourse(opts.def);
+    this.world = buildWorld(this.C);
+    this.scene = this.world.scene;
+    const dprMax = this.demo ? 1.25 : (matchMedia("(pointer:coarse)").matches ? 1.5 : 1.75);
+    this.renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprMax));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    root.innerHTML = ""; root.appendChild(this.renderer.domElement);
+    this.spray = new Spray(this.scene);
+    this.sound = this.demo ? null : new Sound();
+    bindKeys();
+    this.rand = rng(opts.seed || 12345);
+    this.setupBoats();
+    this.players = this.boats.filter(b => b.player != null);
+    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 2000), camMode: opts.camMode || 0, k, camPos: null }));
+    this.buildHud();
+    this.t = 0; this.raceT = -3.2; this.state = "countdown"; this.paused = false; this.lastCount = 4;
+    this.endTimer = null; this.done = false;
+    this.onResize = () => this.resize(); addEventListener("resize", this.onResize); this.resize();
+    this.touch = { fwd: 0, back: 0, left: 0, right: 0, sprint: 0 };
+    this.onKey = e => {
+      if (this.demo || this.done) return;
+      if (e.code === "Escape" || e.code === "KeyP") { this.paused ? this.o.onResume?.() : this.o.onPause?.(); }
+      if (e.code === "KeyC") this.views.forEach(v => v.camMode = (v.camMode + 1) % 3);
+      if (e.code === "KeyM" && this.sound) this.sound.master.gain.value = this.sound.master.gain.value ? 0 : .6;
+    };
+    addEventListener("keydown", this.onKey);
+    this.padPrev = {};
+    this.last = performance.now();
+    this.loop = this.loop.bind(this);
+    this.raf = requestAnimationFrame(this.loop);
+    if (this.demo) { this.raceT = 0; this.state = "racing"; }
+  }
+
+  setupBoats() {
+    const C = this.C, o = this.o, boats = [];
+    const mk = (cfg, extra) => {
+      const H = HULLS[cfg.hull] || HULLS.slalom;
+      const b = Object.assign({ cfg, H, x: 0, z: 0, y: 0, a: 0, vx: 0, vz: 0, w: 0, stam: 1, phase: Math.random() * TAU, idx: -1, lap: 0, sPrev: 0, progress: 0,
+        finished: false, time: null, pen: 0, gNext: 0, touched: new Set(), missed: 0, bump: 0, lapStart: 0, laps: [], skill: 1, lane: 0, laneT: 0, inp: { fwd: 0, back: 0, steer: 0, sprint: 0 }, uf: 0, meters: 0 }, extra);
+      b.mesh = makeBoat(cfg, { label: extra.label, labelColor: extra.labelColor });
+      this.scene.add(b.mesh); boats.push(b); return b;
+    };
+    const ai = (n) => {
+      const r = rng((C.def.seed || 1) * 13 + 7), names = RIVALS.slice();
+      const hulls = this.mode === "sprint" ? ["descente", "mer", "descente", "vaa"] : ["slalom", "descente", "canoe", "slalom", "descente", "canoe", "sitontop"];
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        const [name, col] = names.splice(Math.floor(r() * names.length), 1)[0];
+        const cfg = { hull: hulls[k % hulls.length], name, num: String(10 + k), stripe: r() < .5,
+          colors: { hull: col, deck: r() < .5 ? "#F4F1EA" : col, stripe: "#1E2428", vest: ["#FFC83D", "#F0553A", "#2BD4C4", "#F4F1EA"][k % 4], helmet: ["#F4F1EA", "#1E2428", "#FF7A1A"][k % 3], paddle: "#1E2428" } };
+        const lvl = o.aiLevel ?? 1;
+        out.push(mk(cfg, { ai: true, name, label: this.demo ? null : name, skill: (.86 + r() * .1) * lvl, lane: (r() * 2 - 1) * .4, color: col }));
+      }
+      return out;
+    };
+    const solo = ["trial", "slalom", "daily"].includes(this.mode);
+    if (this.mode === "demo") ai(5);
+    else if (this.mode === "duel") {
+      mk(o.boat, { player: 0, name: "Joueur 1", color: "#FF7A1A", label: "J1", labelColor: "#FF7A1A" });
+      mk(o.boat2 || o.boat, { player: 1, name: "Joueur 2", color: "#2BD4C4", label: "J2", labelColor: "#2BD4C4" });
+    } else {
+      mk(o.boat, { player: 0, name: o.boat.name || "Toi", color: "#FF7A1A" });
+      if (!solo) ai(this.mode === "sprint" ? 4 : this.mode === "cross" ? 3 : 5);
+    }
+    // grille de départ
+    const n = boats.length;
+    const cols = this.mode === "sprint" ? 5 : Math.min(n, C.w[0] > 9 ? 3 : 2);
+    boats.forEach((b, k) => {
+      let row = Math.floor(k / cols), col = k % cols;
+      if (this.mode === "sprint") { row = 0; col = k === 0 ? 2 : [0, 1, 3, 4][k - 1]; }
+      const sv = C.sStart - 4 - row * 7.5;
+      const sp = this.mode === "sprint" ? (2 * C.w[0]) / 5 : Math.min(3.4, (2 * C.w[0] - 2) / cols);
+      const u = (col - (cols - 1) / 2) * sp;
+      const p = pointAtS(C, sv, u);
+      b.x = p.x; b.z = p.z; b.y = p.h; b.a = Math.atan2(p.tx, p.tz);
+      const L = locate(C, b.x, b.z); b.idx = L.i; b.sPrev = L.s;
+      b.lap = C.closed && L.s > C.L / 2 ? -1 : 0;
+      b.lane = this.mode === "sprint" ? u / C.w[0] : b.lane;
+      b.startU = u;
+    });
+    this.boats = boats;
+    // fantôme
+    this.ghost = null;
+    if (o.ghost && o.ghost.f?.length && boats[0].player === 0 && ["trial", "slalom", "daily"].includes(this.mode)) {
+      const gm = makeBoat(o.ghostBoat || o.boat, { ghost: true }); this.scene.add(gm);
+      this.ghost = { data: o.ghost, mesh: gm };
+    }
+    this.rec = [];
+  }
+
+  // ---------- HUD ----------
+  buildHud() {
+    const h = this.hudRoot; h.innerHTML = ""; h.classList.toggle("duel", this.mode === "duel");
+    if (this.demo) return;
+    const solo = ["trial", "slalom", "daily"].includes(this.mode);
+    const C = this.C;
+    this.views.forEach(v => {
+      const el = document.createElement("div"); el.className = "hud-view"; h.appendChild(el);
+      el.innerHTML = `
+        <div class="hud-tl">
+          ${solo ? "" : `<div class="hud-box"><span>Place</span><b class="h-pos">1<small>/${this.boats.length}</small></b></div>`}
+          ${C.closed && C.laps > 1 ? `<div class="hud-box"><span>Tour</span><b class="h-lap">1<small>/${C.laps}</small></b></div>` : `<div class="hud-box"><span>Restant</span><b class="h-left">—</b></div>`}
+          ${C.gates.length ? `<div class="hud-box"><span>Portes</span><b class="h-gates">0<small>/${C.gates.length * C.laps}</small></b></div><div class="hud-box"><span>Pénalités</span><b class="h-pen">0 s</b></div>` : ""}
+        </div>
+        <div class="hud-tc"><div class="hud-time">0.00</div><div class="hud-sub"></div></div>
+        <canvas class="hud-map"></canvas>
+        ${solo || this.mode === "duel" ? "" : `<div class="hud-board"></div>`}
+        <div class="hud-bl"><div class="hud-box speed"><span>km/h</span><b class="h-spd">0</b><div class="stam"><i></i></div></div></div>
+        <div class="hud-msg"></div>
+        ${this.mode === "duel" ? `<div class="hud-tag" style="color:${v.boat.color}">${v.boat.name}</div>` : ""}`;
+      v.el = el;
+      v.q = s => el.querySelector(s);
+      v.map = el.querySelector(".hud-map");
+    });
+    // carte : tracé pré-dessiné
+    this.mapImg = document.createElement("canvas");
+  }
+  drawMapBase(v) {
+    const cv = v.map, W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr;
+    const base = document.createElement("canvas"); base.width = cv.width; base.height = cv.height;
+    const ctx = base.getContext("2d"); ctx.scale(dpr, dpr);
+    v.T = fitTransform(this.C, W, H, 8);
+    drawCourse2D(ctx, this.C, v.T, { noBanks: true, water: "rgba(54,198,208,.85)", simple: false });
+    v.mapBase = base; v.dpr = dpr;
+  }
+  msg(v, text, cls = "", dur = 1.2) {
+    const m = v.q(".hud-msg"); if (!m) return;
+    m.textContent = text; m.className = "hud-msg " + cls; m.style.opacity = 1;
+    clearTimeout(v.msgT); if (dur) v.msgT = setTimeout(() => m.style.opacity = 0, dur * 1000);
+  }
+  sub(v, text, cls = "", dur = 1.6) {
+    const m = v.q(".hud-sub"); if (!m) return; m.textContent = text; m.className = "hud-sub " + cls;
+    clearTimeout(v.subT); if (dur) v.subT = setTimeout(() => { m.textContent = ""; }, dur * 1000);
+  }
+  allMsg(t, cls, dur) { this.views.forEach(v => this.msg(v, t, cls, dur)); }
+
+  resize() {
+    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
+    this.renderer.setSize(W, H, false);
+    const n = this.views.length;
+    const vertical = n === 2 && W < H;
+    this.views.forEach((v, k) => {
+      const vw = n === 2 && !vertical ? W / 2 : W, vh = n === 2 && vertical ? H / 2 : H;
+      v.rect = { x: n === 2 && !vertical ? k * vw : 0, y: n === 2 && vertical ? (1 - k) * vh : 0, w: vw, h: vh };
+      v.cam.aspect = vw / vh; v.cam.updateProjectionMatrix();
+      if (v.el) Object.assign(v.el.style, { left: v.rect.x + "px", top: (n === 2 && vertical ? k * vh : 0) + "px", width: vw + "px", height: vh + "px" });
+      if (v.map) this.drawMapBase(v);
+    });
+  }
+
+  // ---------- entrées joueurs ----------
+  readInputs() {
+    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    for (const b of this.players) {
+      const sch = this.mode === "duel" ? (b.player === 0 ? SCHEMES.p1 : SCHEMES.p2) : SCHEMES.solo;
+      let fwd = any(sch.fwd) ? 1 : 0, back = any(sch.back) ? 1 : 0, steer = (any(sch.left) ? 1 : 0) - (any(sch.right) ? 1 : 0), sprint = any(sch.sprint) ? 1 : 0;
+      if (b.player === 0) { fwd = Math.max(fwd, this.touch.fwd); back = Math.max(back, this.touch.back); steer += this.touch.left - this.touch.right; sprint = Math.max(sprint, this.touch.sprint); }
+      const gp = pads[b.player];
+      if (gp) {
+        const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0, ax = gp.axes[0] || 0;
+        fwd = Math.max(fwd, rt, gp.buttons[0]?.pressed && false ? 1 : 0); back = Math.max(back, lt);
+        if (Math.abs(ax) > .12) steer -= ax;
+        if (gp.buttons[0]?.pressed) sprint = 1;
+        const pp = this.padPrev[b.player] || {};
+        if (gp.buttons[9]?.pressed && !pp.start) this.paused ? this.o.onResume?.() : this.o.onPause?.();
+        if (gp.buttons[3]?.pressed && !pp.y) this.views.forEach(v => { if (v.boat === b) v.camMode = (v.camMode + 1) % 3; });
+        this.padPrev[b.player] = { start: gp.buttons[9]?.pressed, y: gp.buttons[3]?.pressed };
+      }
+      b.inp = { fwd, back, steer: clamp(steer, -1, 1), sprint };
+    }
+  }
+
+  // ---------- IA ----------
+  aiThink(b) {
+    const C = this.C, L = b.loc || locate(C, b.x, b.z, b.idx);
+    const spd = Math.hypot(b.vx, b.vz);
+    const look = 7 + spd * 1.3;
+    b.laneT -= 1 / 60;
+    if (b.laneT <= 0 && this.mode !== "sprint") { b.laneT = 2 + this.rand() * 3; b.laneGoal = (this.rand() * 2 - 1) * .45; }
+    if (b.laneGoal != null) b.lane += (b.laneGoal - b.lane) * .01;
+    let u = b.lane * L.w;
+    // portes
+    if (C.gates.length && b.gNext < C.gates.length * C.laps) {
+      const g = C.gates[b.gNext % C.gates.length], gAbs = g.s + Math.floor(b.gNext / C.gates.length) * C.L;
+      const ahead = gAbs - b.progress - (C.closed ? 0 : C.sStart) * 0;
+      const dist = (C.closed ? gAbs : g.s) - (C.closed ? b.progress : L.s);
+      if (dist < 34 && dist > -2) u = g.u + (Math.sin(g.k * 1.7) * .3);
+      void ahead;
+    }
+    // rochers
+    for (const rk of C.rocks) {
+      let ds = C.s[rk.i] - L.s; if (C.closed) { if (ds < -C.L / 2) ds += C.L; if (ds > C.L / 2) ds -= C.L; }
+      if (ds < 0 || ds > 22) continue;
+      const ru = -(rk.x - C.x[rk.i]) * C.tz[rk.i] + (rk.z - C.z[rk.i]) * C.tx[rk.i];
+      if (Math.abs(ru - u) < rk.r + 1.5) u = ru + (u >= ru ? 1 : -1) * (rk.r + 1.7);
+    }
+    u = clamp(u, -L.w + 1.2, L.w - 1.2);
+    const p = pointAtS(C, L.s + look, u);
+    const want = Math.atan2(p.x - b.x, p.z - b.z);
+    const diff = wrapA(want - b.a);
+    b.inp.steer = clamp(diff * 2.4 - b.w * .35, -1, 1);
+    b.inp.fwd = Math.abs(diff) > 1.6 ? .4 : 1;
+    b.inp.back = 0;
+    b.inp.sprint = (b.stam > .55 && Math.abs(diff) < .12) || (b.sprinting && b.stam > .15) ? 1 : 0;
+    // bateau trop loin devant le joueur : on lève un peu le pied
+    const me = this.players[0];
+    b.rubber = 1;
+    if (me && !this.demo) { const gap = b.progress - me.progress; b.rubber = gap > 40 ? .96 : gap < -60 ? 1.04 : 1; }
+  }
+
+  // ---------- physique ----------
+  stepBoat(b, dt) {
+    const C = this.C, H = b.H;
+    let L = locate(C, b.x, b.z, b.idx); b.idx = L.i; b.loc = L;
+    const racing = this.state === "racing" && !b.finished;
+    const inp = (racing || b.finished) ? b.inp : { fwd: 0, back: 0, steer: 0, sprint: 0 };
+    const fx = L.tx * L.cur, fz = L.tz * L.cur;
+    const sa = Math.sin(b.a), ca = Math.cos(b.a);
+    let ux = b.vx - (this.state === "countdown" ? 0 : fx), uz = b.vz - (this.state === "countdown" ? 0 : fz);
+    let uf = ux * sa + uz * ca, ul = ux * ca - uz * sa;
+    const sprinting = inp.sprint && b.stam > .04 && inp.fwd > 0;
+    b.sprinting = sprinting;
+    b.stam = clamp(b.stam + (sprinting ? -.3 : .11) * dt, 0, 1);
+    const mul = (b.skill || 1) * (b.rubber || 1) * (b.finished && b.player != null ? .5 : 1);
+    const vmax = H.vmax * mul * (sprinting ? 1.17 : 1);
+    if (inp.fwd > 0) uf += H.accel * inp.fwd * (sprinting ? 1.35 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
+    if (inp.back > 0) uf -= (uf > 0 ? H.accel * 1.5 : (uf > -1.6 ? H.accel * .7 : 0)) * inp.back * dt;
+    uf -= uf * .16 * dt;
+    ul *= Math.exp(-H.grip * dt);
+    // direction : un kayak tourne même à l'arrêt (appel), mais moins vite
+    const sgn = uf < -.4 ? -1 : 1;
+    const tgt = inp.steer * H.turn * (.5 + .5 * Math.min(1, Math.abs(uf) / 3)) * sgn;
+    b.w += (tgt - b.w) * Math.min(1, 5 * dt);
+    // le courant fait pivoter un bateau en travers
+    const cross = Math.sin(wrapA(Math.atan2(L.tx, L.tz) - b.a));
+    b.w -= cross * L.cur * .05 * dt * (1 - Math.abs(inp.steer));
+    b.a = wrapA(b.a + b.w * dt);
+    uf -= Math.abs(inp.steer) * .3 * Math.max(0, uf) * dt;
+    const na = Math.sin(b.a), nc = Math.cos(b.a);
+    const flowOn = this.state === "countdown" ? 0 : 1;
+    b.vx = na * uf + nc * ul + fx * flowOn; b.vz = nc * uf - na * ul + fz * flowOn;
+    if (this.state === "countdown") { b.vx *= .9; b.vz *= .9; }
+    const ox = b.x, oz = b.z;
+    b.x += b.vx * dt; b.z += b.vz * dt;
+    b.uf = uf;
+
+    // berges
+    L = locate(C, b.x, b.z, b.idx); b.idx = L.i;
+    const lim = L.w - H.wid / 2 - .25;
+    if (Math.abs(L.d) > lim) {
+      const sd = Math.sign(L.d), nx = -L.tz * sd, nz = L.tx * sd, ex = Math.abs(L.d) - lim;
+      b.x -= nx * ex; b.z -= nz * ex;
+      const vn = b.vx * nx + b.vz * nz;
+      if (vn > 0) { b.vx -= nx * vn * 1.35; b.vz -= nz * vn * 1.35; if (vn > 1.2) this.hit(b, vn); }
+      b.vx *= 1 - .6 * dt; b.vz *= 1 - .6 * dt;
+    }
+    if (!C.closed) { // bouts de la rivière
+      if (L.s < 3) { const p = pointAtS(C, 3); b.x += (p.x - b.x) * .2; b.z += (p.z - b.z) * .2; b.vx *= .5; b.vz *= .5; }
+      if (L.s > C.L - 4) { b.vx *= .8; b.vz *= .8; const p = pointAtS(C, C.L - 4); b.x += (p.x - b.x) * .2; b.z += (p.z - b.z) * .2; }
+    }
+    // rochers
+    const pts = this.hullPts(b);
+    for (const rk of C.rocks) {
+      if (Math.abs(rk.x - b.x) > 6 || Math.abs(rk.z - b.z) > 6) continue;
+      for (const [px, pz] of pts) {
+        const dx = px - rk.x, dz = pz - rk.z, d = Math.hypot(dx, dz), m = rk.r + .32;
+        if (d < m && d > 1e-4) {
+          const nx = dx / d, nz = dz / d; b.x += nx * (m - d); b.z += nz * (m - d);
+          const vn = b.vx * nx + b.vz * nz;
+          if (vn < 0) { b.vx -= nx * vn * (1.4 + (1 - H.stab) * .4); b.vz -= nz * vn * (1.4 + (1 - H.stab) * .4); b.w += (this.rand() - .5) * 2.2 * (1.2 - H.stab); if (-vn > 1) this.hit(b, -vn); }
+          break;
+        }
+      }
+    }
+    b.y = L.h;
+    b.loc = L;
+    b.meters += Math.hypot(b.x - ox, b.z - oz);
+
+    // progression
+    if (C.closed) {
+      const ds = L.s - b.sPrev;
+      if (ds < -C.L / 2) { b.lap++; this.onLap(b); }
+      else if (ds > C.L / 2) b.lap--;
+      b.progress = b.lap * C.L + L.s;
+    } else b.progress = L.s - C.sStart;
+    b.sPrev = L.s;
+
+    // portes
+    if (C.gates.length && racing) this.checkGates(b, L);
+
+    // arrivée
+    if (racing && !b.finished) {
+      const done = C.closed ? b.lap >= C.laps : L.s >= C.sEnd;
+      if (done) this.finish(b);
+    }
+  }
+  hullPts(b) {
+    const s = Math.sin(b.a), c = Math.cos(b.a), h = b.H.len / 2 - .35;
+    return [[b.x + s * h, b.z + c * h], [b.x, b.z], [b.x - s * h, b.z - c * h]];
+  }
+  hit(b, v) {
+    b.bump = Math.min(1, v / 4);
+    if (b.player != null) this.sound?.thud();
+    for (let k = 0; k < 10; k++) this.spray.emit(b.x, b.y + .2, b.z, (this.rand() - .5) * 3, 1.5 + this.rand() * 2, (this.rand() - .5) * 3, .6);
+  }
+  checkGates(b, L) {
+    const C = this.C, G = C.gates.length;
+    if (b.gNext >= G * C.laps) return;
+    const g = C.gates[b.gNext % G], lapOf = Math.floor(b.gNext / G);
+    // poteaux
+    for (const gi of [b.gNext, b.gNext - 1]) {
+      if (gi < 0) continue; const gg = C.gates[gi % G];
+      if (b.touched.has(gi)) continue;
+      for (const [px, pz] of this.hullPts(b)) for (const p of [gg.p1, gg.p2]) {
+        if (Math.hypot(px - p[0], pz - p[1]) < .38) { b.touched.add(gi); b.pen += 2; this.gateEvent(b, "Piquet touché +2 s", "bad"); break; }
+      }
+    }
+    const target = C.closed ? g.s + lapOf * C.L : g.s - C.sStart;
+    if (b.progress >= target && b.progress - target < 15) {
+      const ok = Math.abs(L.d - g.u) <= g.half;
+      if (ok) { this.gateEvent(b, `Porte ${g.k + 1} ✓`, "good"); if (b.player != null) this.sound?.beep(990, .08, .12); }
+      else { b.pen += 50; b.missed++; this.gateEvent(b, `Porte ${g.k + 1} ratée +50 s`, "bad", true); }
+      b.gNext++;
+    } else if (b.progress - target >= 15) { b.pen += 50; b.missed++; b.gNext++; this.gateEvent(b, `Porte ${g.k + 1} ratée +50 s`, "bad", true); }
+  }
+  gateEvent(b, text, cls, big) {
+    if (b.player == null) return;
+    const v = this.views.find(v => v.boat === b); if (!v) return;
+    this.sub(v, text, cls, 1.8);
+    if (big) { this.msg(v, "+50 s", "red small", 1.2); this.sound?.beep(220, .25, .2); }
+  }
+  onLap(b) {
+    if (b.lap <= 0) { b.lapStart = this.raceT; return; }
+    const lt = this.raceT - b.lapStart; b.lapStart = this.raceT; b.laps.push(lt);
+    if (b.player != null && b.lap < this.C.laps) {
+      const v = this.views.find(v => v.boat === b);
+      this.msg(v, b.lap === this.C.laps - 1 ? "Dernier tour" : `Tour ${b.lap + 1}`, "orange small", 1.6);
+      this.sub(v, "Tour en " + fmt(lt), "", 2.5);
+    }
+  }
+  finish(b) {
+    b.finished = true; b.time = this.raceT; b.total = b.time + b.pen;
+    b.place = this.boats.filter(o => o.finished).length;
+    if (b.player != null) {
+      const v = this.views.find(v => v.boat === b);
+      const solo = ["trial", "slalom", "daily"].includes(this.mode);
+      this.msg(v, solo ? fmt(b.total) : (b.place === 1 ? "1er !" : b.place + "e"), b.place === 1 || solo ? "green" : "orange", 0);
+      this.sound?.beep(880, .2, .2); setTimeout(() => this.sound?.beep(1320, .35, .2), 180);
+      if (this.players.every(p => p.finished) && !this.endTimer) this.endTimer = setTimeout(() => this.end(), 2600);
+    }
+  }
+  end() {
+    if (this.done) return; this.done = true;
+    const C = this.C;
+    // estimation pour les IA pas encore arrivées
+    const total = C.closed ? C.L * C.laps : C.sEnd - C.sStart;
+    for (const b of this.boats) if (!b.finished) {
+      const left = Math.max(0, total - b.progress), sp = Math.max(2, b.H.vmax * b.skill * .9 + (C.cur[0] || 0) * .5);
+      b.time = this.raceT + left / sp; b.total = b.time + b.pen; b.est = true;
+    }
+    const order = this.boats.slice().sort((a, b) => a.total - b.total);
+    order.forEach((b, k) => b.place = k + 1);
+    this.o.onFinish?.({ boats: order.map(b => ({ name: b.name, total: b.total, time: b.time, pen: b.pen, missed: b.missed, player: b.player, est: !!b.est, place: b.place, laps: b.laps, meters: b.meters, color: b.color })),
+      ghost: this.rec.length ? { f: this.rec, dt: .1 } : null, gates: C.gates.length * C.laps });
+  }
+
+  // ---------- caméra ----------
+  updateCam(v, dt, first) {
+    const b = v.boat, cam = v.cam;
+    if (this.demo) return this.demoCam(v, dt);
+    const s = Math.sin(b.a), c = Math.cos(b.a);
+    const spd = Math.hypot(b.vx, b.vz);
+    const far = v.camMode === 1, low = v.camMode === 2;
+    const back = (far ? 11 : low ? 3.2 : 6.2) + b.H.len * .35 + spd * .15, up = far ? 5.5 : low ? 1.25 : 2.7;
+    const tx = b.x - s * back, tz = b.z - c * back;
+    let ty = b.y + up;
+    const ground = this.world.yAt(tx, tz) + 1;
+    ty = Math.max(ty, ground);
+    if (!v.camPos || first) v.camPos = new THREE.Vector3(tx, ty, tz);
+    const k = 1 - Math.exp(-(low ? 10 : 5) * dt);
+    v.camPos.x += (tx - v.camPos.x) * k; v.camPos.y += (ty - v.camPos.y) * k; v.camPos.z += (tz - v.camPos.z) * k;
+    cam.position.copy(v.camPos);
+    if (b.bump > 0) { cam.position.x += (this.rand() - .5) * b.bump * .25; cam.position.y += (this.rand() - .5) * b.bump * .25; b.bump = Math.max(0, b.bump - dt * 2.5); }
+    cam.lookAt(b.x + s * 4, b.y + (low ? .9 : 1.1), b.z + c * 4);
+    cam.fov = 60 + Math.min(12, spd * 1.1) + (b.sprinting ? 4 : 0); cam.updateProjectionMatrix();
+  }
+  demoCam(v, dt) {
+    const lead = this.boats.slice().sort((a, b) => b.progress - a.progress)[0];
+    this.demoT = (this.demoT || 0) + dt;
+    const shot = Math.floor(this.demoT / 7) % 3, cam = v.cam, b = lead;
+    const s = Math.sin(b.a), c = Math.cos(b.a);
+    let p;
+    if (shot === 0) p = new THREE.Vector3(b.x - s * 9 + c * 6, b.y + 3.2, b.z - c * 9 - s * 6);
+    else if (shot === 1) p = new THREE.Vector3(b.x + c * 14, b.y + 9, b.z - s * 14);
+    else p = new THREE.Vector3(b.x + s * 10 - c * 5, b.y + 1.5, b.z + c * 10 + s * 5);
+    p.y = Math.max(p.y, this.world.yAt(p.x, p.z) + 1.2);
+    if (!v.camPos || v.shot !== shot) { v.camPos = p.clone(); v.shot = shot; }
+    v.camPos.lerp(p, 1 - Math.exp(-2.5 * dt));
+    cam.position.copy(v.camPos); cam.lookAt(b.x, b.y + .8, b.z);
+  }
+
+  // ---------- boucle ----------
+  loop(now) {
+    this.raf = requestAnimationFrame(this.loop);
+    let dt = Math.min(.05, (now - this.last) / 1000); this.last = now;
+    if (this.paused) { this.render(); return; }
+    this.t += dt;
+    // compte à rebours
+    if (this.state === "countdown") {
+      this.raceT += dt;
+      const c = Math.ceil(-this.raceT);
+      if (c !== this.lastCount && c >= 0) {
+        this.lastCount = c;
+        if (c > 0 && c <= 3) { this.allMsg(String(c), "", .8); this.sound?.beep(520, .15); }
+      }
+      if (this.raceT >= 0) { this.state = "racing"; this.raceT = 0; this.allMsg("Partez !", "orange", .9); this.sound?.beep(1040, .35); this.boats.forEach(b => b.lapStart = 0); }
+    } else if (!this.done) this.raceT += dt;
+
+    if (!this.demo) this.readInputs();
+    for (const b of this.boats) if (b.ai) this.aiThink(b);
+    const sub = 3, h = dt / sub;
+    for (let k = 0; k < sub; k++) { for (const b of this.boats) this.stepBoat(b, h); this.collideBoats(); }
+
+    // démo : on relance quand le premier a fini
+    if (this.demo && this.boats.some(b => b.finished)) { this.boats.forEach(b => { b.finished = false; b.lap = 0; }); }
+
+    this.animateBoats(dt);
+    this.spray.update(dt);
+    this.world.update(this.t);
+    if (this.ghost) this.updateGhost();
+    if (!this.demo && this.state === "racing" && this.players[0] && !this.players[0].finished) {
+      this.recT = (this.recT || 0) + dt;
+      if (this.recT >= .1) { this.recT -= .1; const b = this.players[0]; this.rec.push([+b.x.toFixed(2), +b.z.toFixed(2), +b.a.toFixed(3)]); }
+    }
+    if (this.sound && this.players[0]) this.sound.river(Math.min(1, this.players[0].loc?.cur / 3 || 0) + (this.players[0].loc?.foam || 0) * .5);
+    this.views.forEach(v => this.updateCam(v, dt, this.t === dt));
+    this.render();
+    if (!this.demo) this.updateHud();
+  }
+  collideBoats() {
+    const B = this.boats;
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      const a = B[i], b = B[j];
+      if (Math.abs(a.x - b.x) > 7 || Math.abs(a.z - b.z) > 7) continue;
+      const pa = this.hullPts(a), pb = this.hullPts(b);
+      for (const p of pa) for (const q of pb) {
+        const dx = p[0] - q[0], dz = p[1] - q[1], d = Math.hypot(dx, dz), m = .36 + (a.H.wid + b.H.wid) * .25;
+        if (d < m && d > 1e-4) {
+          const nx = dx / d, nz = dz / d, push = (m - d) / 2;
+          a.x += nx * push; a.z += nz * push; b.x -= nx * push; b.z -= nz * push;
+          const rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+          if (rv < 0) { const imp = -rv * .6; a.vx += nx * imp; a.vz += nz * imp; b.vx -= nx * imp; b.vz -= nz * imp; if (imp > .8) { if (a.player != null || b.player != null) this.sound?.thud(); a.bump = b.bump = .4; } }
+        }
+      }
+    }
+  }
+  animateBoats(dt) {
+    const camP = this.views[0].cam.position;
+    for (const b of this.boats) {
+      const m = b.mesh, ud = m.userData;
+      const effort = b.inp.fwd > 0 || b.inp.back > 0 ? 1 : Math.abs(b.inp.steer) * .7;
+      const rate = (b.sprinting ? 9.5 : 6.8) * (effort > 0 ? 1 : .15) * (ud.single ? .55 : 1) * (this.state === "racing" ? 1 : .2);
+      const prev = b.phase;
+      b.phase = (b.phase + rate * dt) % TAU;
+      ud.animate(b.phase, this.state === "racing" ? Math.max(.2, effort) : .2, b.inp.steer);
+      // éclaboussures quand la pale entre dans l'eau
+      const near = Math.abs(camP.x - b.x) + Math.abs(camP.z - b.z) < 70;
+      if (near && effort > .2 && this.state === "racing") {
+        const crosses = ud.single ? (prev < Math.PI * .5 && b.phase >= Math.PI * .5) : (Math.sin(prev) * Math.sin(b.phase) < 0);
+        if (crosses) {
+          const s = Math.sin(b.a), c = Math.cos(b.a), side = ud.single ? -1 : (Math.sin(b.phase) > 0 ? -1 : 1);
+          const bx = b.x + c * side * 1.0, bz = b.z - s * side * 1.0;
+          for (let k = 0; k < 9; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3, .55);
+          if (b.player != null) this.sound?.splash(.18);
+        }
+      }
+      // sillage
+      const spd = Math.hypot(b.vx - (b.loc?.tx || 0) * (b.loc?.cur || 0), b.vz - (b.loc?.tz || 0) * (b.loc?.cur || 0));
+      if (near && spd > 1.8 && this.rand() < .6) {
+        const s = Math.sin(b.a), c = Math.cos(b.a), h = b.H.len / 2;
+        this.spray.emit(b.x + s * h + (this.rand() - .5) * .3, b.y + .05, b.z + c * h, (this.rand() - .5) * .8, .5 + this.rand() * .6, (this.rand() - .5) * .8, .35);
+      }
+      m.position.set(b.x, b.y, b.z);
+      m.rotation.y = b.a;
+      // roulis / tangage
+      const bob = Math.sin(this.t * 2.2 + b.phase * .3) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 9 + b.x) * .05;
+      ud.body.rotation.z = -b.w * .12 + Math.sin(b.phase * (ud.single ? 1 : 2)) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 7 + b.z) * .08;
+      ud.body.rotation.x = Math.sin(this.t * 1.7 + b.x) * .02 - (b.sprinting ? .03 : 0);
+      ud.body.position.y = bob;
+    }
+  }
+  updateGhost() {
+    const g = this.ghost, f = g.data.f, b0 = this.boats[0];
+    if (this.state !== "racing") { g.mesh.visible = true; g.mesh.position.set(f[0][0], b0.y, f[0][1]); g.mesh.rotation.y = f[0][2]; return; }
+    const k = this.raceT / (g.data.dt || .1), i = Math.floor(k), t = k - i;
+    if (i >= f.length - 1) { g.mesh.visible = false; return; }
+    g.mesh.visible = true;
+    const a = f[i], b = f[i + 1];
+    const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+    const L = locate(this.C, x, z, g.idx ?? -1); g.idx = L.i;
+    g.mesh.position.set(x, L.h, z); g.mesh.rotation.y = a[2] + wrapA(b[2] - a[2]) * t;
+    g.mesh.userData.animate(this.t * 6.8, 1);
+  }
+
+  render() {
+    const r = this.renderer, H = this.root.clientHeight || innerHeight;
+    if (this.views.length === 1) { r.setScissorTest(false); r.setViewport(0, 0, this.root.clientWidth || innerWidth, H); r.render(this.scene, this.views[0].cam); return; }
+    r.setScissorTest(true);
+    for (const v of this.views) {
+      const { x, y, w, h } = v.rect;
+      r.setViewport(x, y, w, h); r.setScissor(x, y, w, h);
+      this.boats.forEach(b => { if (b.mesh.userData.label) b.mesh.userData.label.visible = b !== v.boat; });
+      r.render(this.scene, v.cam);
+    }
+  }
+
+  // ---------- HUD ----------
+  updateHud() {
+    this.hudT = (this.hudT || 0) + 1;
+    const order = this.boats.slice().sort((a, b) => (b.finished - a.finished) || (a.finished && b.finished ? a.total - b.total : b.progress - a.progress));
+    for (const v of this.views) {
+      const b = v.boat, C = this.C;
+      const t = this.state === "countdown" ? 0 : (b.finished ? b.time : this.raceT);
+      v.q(".hud-time").textContent = fmt(t + (b.finished ? b.pen : 0));
+      const spdRel = Math.hypot(b.vx, b.vz) * 3.6;
+      v.q(".h-spd").textContent = Math.round(spdRel);
+      v.q(".stam i").style.width = (b.stam * 100).toFixed(0) + "%";
+      const pos = v.q(".h-pos"); if (pos) pos.innerHTML = `${order.indexOf(b) + 1}<small>/${this.boats.length}</small>`;
+      const lap = v.q(".h-lap"); if (lap) lap.innerHTML = `${clamp(b.lap + 1, 1, C.laps)}<small>/${C.laps}</small>`;
+      const left = v.q(".h-left"); if (left) { const tot = C.closed ? C.L * C.laps : C.sEnd - C.sStart; left.innerHTML = Math.max(0, Math.round(tot - b.progress)) + "<small> m</small>"; }
+      const gates = v.q(".h-gates"); if (gates) gates.innerHTML = `${b.gNext}<small>/${C.gates.length * C.laps}</small>`;
+      const pen = v.q(".h-pen"); if (pen) pen.textContent = b.pen + " s";
+      if (this.hudT % 6 === 0) {
+        const brd = v.q(".hud-board");
+        if (brd) brd.innerHTML = order.map((o, k) => `<div class="${o === b ? "me" : ""}"><i>${k + 1}</i>${o.name}</div>`).join("");
+      }
+      // carte
+      if (v.map && v.mapBase) {
+        const ctx = v.map.getContext("2d"), d = v.dpr; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, v.map.width, v.map.height); ctx.drawImage(v.mapBase, 0, 0); ctx.setTransform(d, 0, 0, d, 0, 0);
+        if (this.ghost?.mesh.visible) { ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.beginPath(); ctx.arc(v.T.X(this.ghost.mesh.position.x), v.T.Y(this.ghost.mesh.position.z), 3, 0, 7); ctx.fill(); }
+        for (const o of this.boats) { if (o === b) continue; ctx.fillStyle = o.color || "#fff"; ctx.beginPath(); ctx.arc(v.T.X(o.x), v.T.Y(o.z), 3, 0, 7); ctx.fill(); }
+        ctx.fillStyle = "#FF7A1A"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(v.T.X(b.x), v.T.Y(b.z), 4.5, 0, 7); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+
+  // ---------- contrôle ----------
+  pause() { this.paused = true; this.sound?.ctx?.suspend?.(); }
+  resume() { this.paused = false; this.last = performance.now(); this.sound?.resume(); }
+  destroy() {
+    cancelAnimationFrame(this.raf); clearTimeout(this.endTimer);
+    removeEventListener("resize", this.onResize); removeEventListener("keydown", this.onKey);
+    this.views.forEach(v => { clearTimeout(v.msgT); clearTimeout(v.subT); });
+    this.world.dispose(); this.spray.geo.dispose();
+    this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
+    this.sound?.stop(); this.hudRoot.innerHTML = "";
+  }
+}
+
+// ---------- aperçu 3D d'un bateau (atelier, garage) ----------
+export class BoatViewer {
+  constructor(el, cfg, opts = {}) {
+    this.el = el; this.scene = new THREE.Scene();
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: !!opts.snapshot });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    el.innerHTML = ""; el.appendChild(this.renderer.domElement);
+    this.cam = new THREE.PerspectiveCamera(32, 1, .1, 100);
+    this.scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x2a4a44, 1.6));
+    const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(3, 5, 4); this.scene.add(d);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#1d6f78", roughness: .25, metalness: .1, transparent: true, opacity: .85 }));
+    water.position.y = .02; this.scene.add(water);
+    this.rot = opts.angle ?? .7; this.auto = !opts.snapshot; this.t = 0;
+    this.set(cfg);
+    this.resize(); this.onR = () => this.resize(); addEventListener("resize", this.onR);
+    let drag = null;
+    el.addEventListener("pointerdown", e => { drag = e.clientX; this.auto = false; });
+    addEventListener("pointerup", this.pu = () => drag = null);
+    el.addEventListener("pointermove", e => { if (drag != null) { this.rot += (e.clientX - drag) * .01; drag = e.clientX; } });
+    if (!opts.snapshot) { const loop = () => { this.raf = requestAnimationFrame(loop); this.frame(); }; loop(); } else this.frame();
+  }
+  set(cfg) {
+    if (this.boat) { this.scene.remove(this.boat); this.boat.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
+    this.boat = makeBoat(cfg); this.scene.add(this.boat);
+    const len = (HULLS[cfg.hull] || HULLS.slalom).len;
+    this.dist = 3.2 + len * .95;
+  }
+  resize() { const w = this.el.clientWidth || 300, h = this.el.clientHeight || 200; this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  frame() {
+    this.t += 1 / 60; if (this.auto) this.rot += .004;
+    this.cam.position.set(Math.sin(this.rot) * this.dist, this.dist * .42, Math.cos(this.rot) * this.dist); this.cam.lookAt(0, .45, 0);
+    this.boat.userData.animate(this.t * 3, .8); this.boat.userData.body.position.y = Math.sin(this.t * 2) * .025;
+    this.renderer.render(this.scene, this.cam);
+  }
+  snapshot() { this.frame(); return this.renderer.domElement.toDataURL("image/png"); }
+  destroy() { cancelAnimationFrame(this.raf); removeEventListener("resize", this.onR); removeEventListener("pointerup", this.pu); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove(); }
+}
+
+// Une seule fabrique d'images de bateaux (évite d'ouvrir un contexte WebGL par vignette)
+let snapR = null; const snapCache = new Map();
+export function boatSnapshot(cfg, w = 480, h = 260) {
+  const key = JSON.stringify(cfg) + w + "x" + h;
+  if (snapCache.has(key)) return snapCache.get(key);
+  if (!snapR) { snapR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); snapR.outputColorSpace = THREE.SRGBColorSpace; }
+  snapR.setPixelRatio(1); snapR.setSize(w, h, false);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, w / h, .1, 100);
+  scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x2a4a44, 1.6));
+  const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(3, 5, 4); scene.add(d);
+  const boat = makeBoat(cfg); scene.add(boat); boat.userData.animate(1.1, .8);
+  const dist = 3 + (HULLS[cfg.hull] || HULLS.slalom).len * .85 + (cfg.hull === "sup" ? 1.2 : 0);
+  const ly = cfg.hull === "sup" ? .85 : .4;
+  cam.position.set(Math.sin(.9) * dist, dist * .38 + ly, Math.cos(.9) * dist); cam.lookAt(0, ly, 0);
+  snapR.render(scene, cam);
+  const url = snapR.domElement.toDataURL("image/png");
+  scene.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.map?.dispose?.(); x.dispose?.(); }); });
+  snapCache.set(key, url);
+  return url;
+}
