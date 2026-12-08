@@ -1,7 +1,8 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=4";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=4";
-import { HULLS, RIVALS, fmt } from "./data.js?v=4";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=5";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=5";
+import { HULLS, RIVALS, fmt } from "./data.js?v=5";
+import { Fauna } from "./life.js?v=5";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -114,6 +115,7 @@ export class Race {
     this.rand = rng(opts.seed || 12345);
     this.setupBoats();
     this.players = this.boats.filter(b => b.player != null);
+    try { this.fauna = new Fauna(this); } catch (e) { console.error(e); this.fauna = null; } // la faune ne doit jamais empêcher une course
     this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: (opts.camMode || 0) % CAM_NAMES.length, k, camPos: null }));
     this.buildHud();
     this.t = 0; this.raceT = -3.2; this.state = "countdown"; this.paused = false; this.lastCount = 4;
@@ -328,7 +330,7 @@ export class Race {
     // bateau trop loin devant le joueur : on lève un peu le pied
     const me = this.players[0];
     b.rubber = 1;
-    if (me && !this.demo) { const gap = b.progress - me.progress; b.rubber = gap > 40 ? .96 : gap < -60 ? 1.04 : 1; }
+    if (me && !this.demo) { const gap = b.progress - me.progress; b.rubber = gap > 40 ? .97 : gap < -25 ? 1.12 : gap < -10 ? 1.06 : 1; }
   }
 
   // ---------- pagaie : un coup à gauche (Q) ou à droite (D) ----------
@@ -348,12 +350,14 @@ export class Race {
     else if (inp.back) want = S.last ? -S.last : 1;       // rétro en alternance
     // un nouveau coup peut couper la fin du précédent : ça reste fluide quand on enchaîne vite
     if (want && (!busy || (S.t > .58 && P.q))) {
-      const alt = want !== S.last && S.idle < .5;
-      S.rhythm = alt ? Math.min(1, S.rhythm + .2) : S.rhythm * (want === S.last ? .6 : .8);
+      const alt = want !== S.last && S.idle < .8;
+      S.rhythm = alt ? Math.min(1, S.rhythm + .28) : S.rhythm * (want === S.last ? .7 : .85);
       S.sprint = !!inp.sprint && b.stam > .05;
       S.side = want; S.t = 0; S.rev = !!inp.back; S.last = want; S.idle = 0; P.q = 0; P.qT = 0;
       S.dur = (S.sprint ? .34 : .44) * (H.blade === "single" ? 1.08 : 1);
       S.ev = want; // pour l'éclaboussure et le son
+      // l'attaque de la pale : un vrai coup de fouet dès qu'on appuie
+      if (!S.rev) { const vm = vmax0 * (1 + .2 * S.rhythm) * (b.boost > 0 ? 1.35 : 1); uf += H.accel * .26 * (S.sprint ? 1.3 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vm, 2)); }
     }
     b.sprinting = busy && S.sprint;
     b.stam = clamp(b.stam + (b.sprinting ? -.32 : .12) * dt, 0, 1);
@@ -364,14 +368,16 @@ export class Race {
       const p = Math.sin(Math.PI * S.t);
       const held = S.side > 0 ? (inp.sl && !inp.sr) : (inp.sr && !inp.sl);
       S.held += ((held ? 1 : 0) - S.held) * Math.min(1, 8 * dt);
-      const vmax = vmax0 * (1 + .14 * S.rhythm) * (S.sprint ? 1.2 : 1);
-      const thrust = H.accel * 1.95 * (S.sprint ? 1.35 : 1) * (1 - .35 * S.held) * p;
+      const vmax = vmax0 * (1 + .2 * S.rhythm) * (S.sprint ? 1.2 : 1) * (b.boost > 0 ? 1.35 : 1);
+      const thrust = H.accel * 2.6 * (S.sprint ? 1.35 : 1) * (1 - .3 * S.held) * p;
       if (!S.rev) uf += thrust * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
       else uf -= thrust * (uf > 0 ? 1.4 : (uf > -1.8 ? .7 : 0)) * dt;
-      const yaw = H.turn * (1.05 + 1.9 * S.held) * (S.rev ? 1.3 : 1) * p;
+      const yaw = H.turn * (.85 + 2 * S.held) * (S.rev ? 1.3 : 1) * p;
       b.w += yaw * -S.side * (S.rev ? -1 : 1) * dt;
       if (S.t >= 1) S.idle = 0;
     } else S.held = 0;
+    // veine de courant : le bateau file même entre deux coups
+    if (b.boost > 0) uf += H.accel * .9 * Math.max(0, 1 - Math.pow(Math.max(0, uf) / (vmax0 * 1.35), 2)) * dt;
     return uf;
   }
 
@@ -392,7 +398,7 @@ export class Race {
       const sprinting = inp.sprint && b.stam > .04 && inp.fwd > 0;
       b.sprinting = sprinting;
       b.stam = clamp(b.stam + (sprinting ? -.3 : .11) * dt, 0, 1);
-      const vmax = H.vmax * mul * (sprinting ? 1.22 : 1);
+      const vmax = H.vmax * mul * (sprinting ? 1.22 : 1) * (b.boost > 0 ? 1.3 : 1);
       if (inp.fwd > 0) uf += H.accel * inp.fwd * (sprinting ? 1.5 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
       if (inp.back > 0) uf -= (uf > 0 ? H.accel * 1.5 : (uf > -1.6 ? H.accel * .7 : 0)) * inp.back * dt;
       const sgn = uf < -.4 ? -1 : 1;
@@ -555,7 +561,7 @@ export class Race {
     v.roll = (v.roll || 0) + ((ud.body ? ud.body.rotation.z : 0) * .5 - b.w * .02 - (v.roll || 0)) * Math.min(1, 10 * dt);
     cam.rotateZ(v.roll);
     if (b.loc?.foam > .3) cam.position.y += Math.sin(this.t * 31) * .03 * b.loc.foam;
-    const spd = Math.hypot(b.vx, b.vz), fov = 74 + Math.min(10, spd * .8) + (b.sprinting ? 5 : 0);
+    const spd = Math.hypot(b.vx, b.vz), fov = 74 + Math.min(10, spd * .8) + (b.sprinting ? 5 : 0) + (b.boost > 0 ? 8 : 0);
     v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
     cam.fov = v.fov; cam.updateProjectionMatrix();
   }
@@ -581,7 +587,7 @@ export class Race {
     v.roll = (v.roll || 0) + (-b.w * .045 - (v.roll || 0)) * Math.min(1, 6 * dt);
     cam.rotateZ(v.roll);
     if (b.loc?.foam > .3) { cam.position.y += Math.sin(this.t * 31) * .04 * b.loc.foam; }
-    const fov = 62 + Math.min(18, spd * 1.4) + (b.sprinting ? 7 : 0);
+    const fov = 62 + Math.min(18, spd * 1.4) + (b.sprinting ? 7 : 0) + (b.boost > 0 ? 10 : 0);
     v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
     cam.fov = v.fov; cam.updateProjectionMatrix();
   }
@@ -626,6 +632,7 @@ export class Race {
     for (const b of this.boats) if (b.ai) this.aiThink(b);
     const sub = 3, h = dt / sub;
     for (let k = 0; k < sub; k++) { for (const b of this.boats) this.stepBoat(b, h); this.collideBoats(); }
+    this.fauna?.update(dt);
 
     // démo : on relance quand le premier a fini
     if (this.demo && this.boats.some(b => b.finished)) { this.boats.forEach(b => { b.finished = false; b.lap = 0; }); }
@@ -713,7 +720,7 @@ export class Race {
         const s = Math.sin(b.a), c = Math.cos(b.a), h = b.H.len / 2;
         this.spray.emit(b.x + s * h + (this.rand() - .5) * .3, b.y + .05, b.z + c * h, (this.rand() - .5) * .8, .5 + this.rand() * .6, (this.rand() - .5) * .8, .35);
       }
-      m.position.set(b.x, b.y, b.z);
+      m.position.set(b.x, b.y + (b.lift || 0), b.z);
       m.rotation.y = b.a;
       // roulis / tangage
       const bob = Math.sin(this.t * 2.2 + b.phase * .3) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 9 + b.x) * .05;
@@ -795,7 +802,7 @@ export class Race {
     cancelAnimationFrame(this.raf); clearTimeout(this.endTimer);
     removeEventListener("resize", this.onResize); removeEventListener("keydown", this.onKey);
     this.views.forEach(v => { clearTimeout(v.msgT); clearTimeout(v.subT); });
-    this.world.dispose(); this.spray.geo.dispose();
+    this.fauna?.dispose(); this.world.dispose(); this.spray.geo.dispose();
     this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
     this.sound?.stop(); this.hudRoot.innerHTML = "";
   }

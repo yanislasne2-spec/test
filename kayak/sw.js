@@ -1,6 +1,6 @@
 // KAYAK'EAU'BéMé : fonctionne hors connexion. Change VERSION (et les ?v=) à chaque mise à jour.
-const VERSION = "pagaie-4";
-const FILES = ["./", "index.html", "style.css?v=4", "js/app.js?v=4", "js/data.js?v=4", "js/course.js?v=4", "js/world.js?v=4", "js/race.js?v=4", "js/board.js?v=4",
+const VERSION = "pagaie-5";
+const FILES = ["./", "index.html", "style.css?v=5", "js/app.js?v=5", "js/data.js?v=5", "js/course.js?v=5", "js/world.js?v=5", "js/race.js?v=5", "js/board.js?v=5", "js/life.js?v=5",
   "vendor/three.module.min.js", "manifest.webmanifest", "icons/favicon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("pagaie-") && x !== VERSION).map(x => caches.delete(x)))).then(() => self.clients.claim())));
