@@ -1,7 +1,7 @@
 // Monde 3D : biomes, ciel, montagnes, terrain, eau (ou lave) animée, arbres, rochers, portes, arches, et modèles de bateaux.
 import * as THREE from "../vendor/three.module.min.js";
-import { HULLS } from "./data.js?v=3";
-import { rng, pointAtS } from "./course.js?v=3";
+import { HULLS } from "./data.js?v=4";
+import { rng, pointAtS } from "./course.js?v=4";
 
 export { THREE };
 
@@ -515,6 +515,7 @@ export function makeBoat(cfg, opts = {}) {
   const skin = SKIN[(cfg.num?.charCodeAt?.(0) || 3) % 4];
   const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), mat(skin)); head.position.y = hips + torsoH + .17; pad.add(head);
   const helm = new THREE.Mesh(new THREE.SphereGeometry(.145, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.helmet)); helm.position.y = head.position.y + .02; helm.rotation.x = -.15; pad.add(helm);
+  grp.userData.head = head; grp.userData.headParts = [head, helm]; // vue POV : la caméra se place dans la tête
   // bras
   const armM = mat(C.vest);
   const arms = [0, 1].map(() => { const a = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, 1, 6), armM); a.geometry.translate(0, .5, 0); a.geometry.rotateX(Math.PI / 2); pad.add(a); return a; });

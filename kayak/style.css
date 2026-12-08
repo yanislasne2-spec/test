@@ -358,3 +358,7 @@ body.racing .topbar{display:none}
 .touch.duo .tpad[data-p="0"] .t-right{right:auto;left:calc(14px + 92px + 10px + 56px + 24px)}
 .touch.duo .tpad[data-p="1"] .t-left{left:auto;right:calc(14px + 92px + 10px + 56px + 24px)}
 .touch.duo .tpad[data-p="1"] .t-right{right:14px}
+
+/* bouton vue (C) à côté de la pause */
+.pausebtn.cambtn{right:calc(244px + var(--sar));font-size:18px}
+@media (max-width:760px),(max-height:520px){.pausebtn.cambtn{right:calc(192px + var(--sar))}}

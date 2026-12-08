@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&family=Saira+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -307,7 +307,7 @@
         <tr><td>Rétro (freiner, reculer)</td><td>S · ↓</td><td>B</td><td>Bouton « Rétro »</td></tr>
         <tr><td>Sprint</td><td>Espace (Maj en duel)</td><td>X</td><td>Bouton « Sprint »</td></tr>
         <tr><td>Pause</td><td>Échap / P</td><td>Start</td><td>Bouton ❚❚</td></tr>
-        <tr><td>Caméra</td><td>C</td><td>Y</td><td>—</td></tr>
+        <tr><td>Changer de vue (poursuite, large, ras de l'eau, POV)</td><td>C</td><td>Y</td><td>Bouton 🎥</td></tr>
       </table>
       <p><b>Comme un vrai kayak</b> : un coup à gauche pousse l'avant du bateau vers la droite, un coup à droite vers la gauche. Alterne Q / D en rythme pour filer tout droit : plus le rythme est régulier, plus tu vas vite (jauge « Rythme »). Pour virer, enchaîne les coups du même côté, ou garde la touche appuyée pour un coup de pagaie circulaire qui fait pivoter fort. Avec S enfoncé, le coup devient un rétro : il freine et tourne dans l'autre sens.</p>
       <h3>Conseils</h3>
@@ -339,6 +339,7 @@
     </div>
   </div>
   <button class="pausebtn" id="pause-btn" aria-label="Pause">❚❚</button>
+  <button class="pausebtn cambtn" id="cam-btn" aria-label="Changer de vue (C)" title="Changer de vue (C)">🎥</button>
   <div class="overlay" id="pause" hidden>
     <div class="panel"><h2>Pause</h2>
       <button class="btn full" id="p-resume">Reprendre</button>
@@ -353,6 +354,6 @@
 <div class="overlay modal" id="modal" hidden><div class="panel" id="modal-panel"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>
