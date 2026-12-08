@@ -61,10 +61,10 @@
 
   /* ---------- cartes inclinables en 3D avec reflet ---------- */
   if (!touch) {
-    $$('.cgrid .tile .ph, .pp-card, .album').forEach(function (el) {
+    $$('.cgrid .tile .ph, .album').forEach(function (el) {
       el.classList.add('tilt');
       var g = document.createElement('span'); g.className = 'glare'; el.appendChild(g);
-      var max = el.classList.contains('pp-card') ? 6 : 8;
+      var max = 8;
       el.addEventListener('mousemove', function (e) {
         var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
         el.classList.add('on');
