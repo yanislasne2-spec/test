@@ -1,7 +1,7 @@
 // Monde 3D : biomes, ciel, montagnes, terrain, eau (ou lave) animée, arbres, rochers, portes, arches, et modèles de bateaux.
 import * as THREE from "../vendor/three.module.min.js";
-import { HULLS } from "./data.js";
-import { rng, pointAtS } from "./course.js";
+import { HULLS } from "./data.js?v=3";
+import { rng, pointAtS } from "./course.js?v=3";
 
 export { THREE };
 
@@ -147,11 +147,12 @@ export function buildWorld(C, opts = {}) {
   const r = rng((C.def.seed || 3) * 7 + C.n);
   const FOG = col(B.fog), sunDir = new THREE.Vector3(...B.sunDir).normalize();
   scene.fog = new THREE.Fog(FOG, B.fogNear, B.fogFar);
+  scene.background = FOG.clone(); // filet de sécurité : jamais de fond noir, même si le ciel ne s'affiche pas
 
   // ---------- ciel ----------
   const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: col(B.skyTop) }, hor: { value: col(B.skyHor) }, sunC: { value: col(B.sun) }, sunD: { value: sunDir }, fogC: { value: FOG } },
-    vertexShader: "varying vec3 vP; void main(){ vP=position; vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }",
+    vertexShader: "varying vec3 vP; void main(){ vP=position; vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=vec4(p.xy,p.w*.9999,p.w); }",
     fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 fogC; varying vec3 vP;
       void main(){ vec3 d=normalize(vP); float t=clamp(d.y,0.,1.);
         vec3 c=mix(hor,top,pow(t,.55));
@@ -537,13 +538,13 @@ export function makeBoat(cfg, opts = {}) {
   const hA = new THREE.Vector3(), hB = new THREE.Vector3(), sh = new THREE.Vector3();
   grp.userData = Object.assign(grp.userData, { body, paddle, blades, single, shaftLen, H, pad,
     // phase : 0..2π, un coup de pagaie par demi-tour (double) ou par tour (simple)
-    animate(phase, effort, steer = 0) {
+    animate(phase, effort, steer = 0, side = -1) {
       const e = Math.min(1, effort);
       if (single) {
-        const ph = Math.sin(phase);
+        const ph = Math.sin(phase), sd = side > 0 ? -1 : 1; // side > 0 : pagaie passée à gauche
         paddle.rotation.set(0, 0, 0);
-        paddle.rotation.z = -1.2 + .15 * ph * e;        // pagaie presque verticale, côté droit
-        paddle.rotation.y = -ph * .7 * e - steer * .3;
+        paddle.rotation.z = sd * (-1.2 + .15 * ph * e);  // pagaie presque verticale, du côté choisi
+        paddle.rotation.y = sd * (-ph * .7 * e) - steer * .3;
         paddle.position.x = .05;
       } else {
         paddle.rotation.z = Math.sin(phase) * .55 * Math.max(.25, e);

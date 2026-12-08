@@ -1,7 +1,7 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js";
-import { HULLS, RIVALS, fmt } from "./data.js";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=3";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=3";
+import { HULLS, RIVALS, fmt } from "./data.js?v=3";
 
 const TAU = Math.PI * 2;
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
@@ -12,14 +12,20 @@ const keys = new Set();
 let keysBound = false;
 function bindKeys() {
   if (keysBound) return; keysBound = true;
-  addEventListener("keydown", e => { keys.add(e.code); if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && document.body.classList.contains("racing")) e.preventDefault(); });
-  addEventListener("keyup", e => keys.delete(e.code));
+  // on retient le code physique ET la lettre : Q marche en AZERTY comme en QWERTY
+  const typed = new Map();
+  addEventListener("keydown", e => {
+    keys.add(e.code); const k = "k:" + (e.key || "").toLowerCase(); keys.add(k); typed.set(e.code, k);
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && document.body.classList.contains("racing")) e.preventDefault();
+  });
+  addEventListener("keyup", e => { keys.delete(e.code); keys.delete(typed.get(e.code)); keys.delete("k:" + (e.key || "").toLowerCase()); });
   addEventListener("blur", () => keys.clear());
 }
+// sl / sr = coup de pagaie à gauche / à droite ; fwd = pagaie automatique (alterne toute seule)
 const SCHEMES = {
-  solo: { fwd: ["KeyW", "ArrowUp"], back: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"], sprint: ["Space", "ShiftLeft", "ShiftRight"] },
-  p1: { fwd: ["KeyW"], back: ["KeyS"], left: ["KeyA"], right: ["KeyD"], sprint: ["ShiftLeft", "Space"] },
-  p2: { fwd: ["ArrowUp"], back: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"], sprint: ["ShiftRight", "Enter", "Numpad0"] },
+  solo: { sl: ["KeyA", "k:q", "ArrowLeft"], sr: ["KeyD", "k:d", "ArrowRight"], fwd: ["KeyW", "k:z", "ArrowUp"], back: ["KeyS", "k:s", "ArrowDown"], sprint: ["Space", "ShiftLeft", "ShiftRight"] },
+  p1: { sl: ["KeyA", "k:q"], sr: ["KeyD", "k:d"], fwd: ["KeyW", "k:z"], back: ["KeyS", "k:s"], sprint: ["ShiftLeft", "Space"] },
+  p2: { sl: ["ArrowLeft"], sr: ["ArrowRight"], fwd: ["ArrowUp"], back: ["ArrowDown"], sprint: ["ShiftRight", "Enter", "Numpad0"] },
 };
 const any = list => list.some(k => keys.has(k));
 
@@ -91,13 +97,15 @@ export class Race {
     this.demo = this.mode === "demo";
     this.C = opts.course || buildCourse(opts.def);
     this.world = buildWorld(this.C);
-    this.scene = this.world.scene; this.scene.userData.spray = this.world.biome.spray;
+    this.scene = this.world.scene; this.scene.userData.spray = this.world.biome?.spray;
     const dprMax = this.demo ? 1.25 : (matchMedia("(pointer:coarse)").matches ? 1.5 : 1.75);
     this.renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprMax));
+    this.pr = this.prMax = Math.min(devicePixelRatio || 1, dprMax);
+    this.renderer.setPixelRatio(this.pr);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.views0Far = 4000;
     root.innerHTML = ""; root.appendChild(this.renderer.domElement);
+    this.renderer.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); if (!this.demo && !this.done && !this.dead) { this.dead = true; this.o.onError?.(new Error("contexte WebGL perdu (mémoire graphique saturée)")); } });
     this.spray = new Spray(this.scene);
     this.sound = this.demo ? null : new Sound();
     bindKeys();
@@ -109,7 +117,7 @@ export class Race {
     this.t = 0; this.raceT = -3.2; this.state = "countdown"; this.paused = false; this.lastCount = 4;
     this.endTimer = null; this.done = false;
     this.onResize = () => this.resize(); addEventListener("resize", this.onResize); this.resize();
-    this.touch = [0, 1].map(() => ({ fwd: 0, back: 0, left: 0, right: 0, sprint: 0 }));
+    this.touch = [0, 1].map(() => ({ fwd: 0, back: 0, sl: 0, sr: 0, sprint: 0 }));
     this.onKey = e => {
       if (this.demo || this.done) return;
       if (e.code === "Escape" || e.code === "KeyP") { this.paused ? this.o.onResume?.() : this.o.onPause?.(); }
@@ -129,7 +137,8 @@ export class Race {
     const mk = (cfg, extra) => {
       const H = HULLS[cfg.hull] || HULLS.slalom;
       const b = Object.assign({ cfg, H, x: 0, z: 0, y: 0, a: 0, vx: 0, vz: 0, w: 0, stam: 1, phase: Math.random() * TAU, idx: -1, lap: 0, sPrev: 0, progress: 0,
-        finished: false, time: null, pen: 0, gNext: 0, touched: new Set(), missed: 0, bump: 0, lapStart: 0, laps: [], skill: 1, lane: 0, laneT: 0, inp: { fwd: 0, back: 0, steer: 0, sprint: 0 }, uf: 0, meters: 0 }, extra);
+        finished: false, time: null, pen: 0, gNext: 0, touched: new Set(), missed: 0, bump: 0, lapStart: 0, laps: [], skill: 1, lane: 0, laneT: 0, inp: { fwd: 0, back: 0, steer: 0, sprint: 0, sl: 0, sr: 0 }, uf: 0, meters: 0,
+        pad: { pl: 0, pr: 0, q: 0, qT: 0 }, st: { side: 0, t: 1, dur: .44, last: 0, rhythm: 0, idle: 9, rev: false, sprint: false, held: 0, ev: 0 } }, extra);
       b.mesh = makeBoat(cfg, { label: extra.label, labelColor: extra.labelColor });
       this.scene.add(b.mesh); boats.push(b); return b;
     };
@@ -188,7 +197,13 @@ export class Race {
     if (this.demo) return;
     const solo = ["trial", "slalom", "daily"].includes(this.mode);
     const C = this.C, o2 = this.o;
+    const touch = matchMedia("(pointer:coarse)").matches;
     this.views.forEach(v => {
+      const p2 = this.mode === "duel" && v.boat.player === 1;
+      const keyL = touch ? "G" : p2 ? "←" : "Q", keyR = touch ? "D" : p2 ? "→" : "D";
+      const hint = touch
+        ? `Tape <b>Gauche</b> / <b>Droite</b> en alternance pour avancer · garde un côté appuyé pour virer`
+        : `<b>${keyL}</b> pagaie à gauche · <b>${keyR}</b> pagaie à droite · alterne en rythme pour filer tout droit<br>maintiens un côté pour virer (${keyL} → vire à droite) · <b>${p2 ? "↑" : "Z"}</b> pagaie auto · <b>${p2 ? "↓" : "S"}</b> rétro`;
       const el = document.createElement("div"); el.className = "hud-view"; h.appendChild(el);
       el.innerHTML = `
         <div class="hud-tl">
@@ -201,6 +216,8 @@ export class Race {
         ${solo || (this.mode === "duel" && !o2.withAI) ? "" : `<div class="hud-board"></div>`}
         <div class="hud-bl"><div class="hud-box speed"><span>km/h</span><b class="h-spd">0</b><div class="stam"><i></i></div></div></div>
         <div class="hud-msg"></div>
+        <div class="hud-paddle"><b class="pk pk-l">${keyL}</b><div class="rhythm"><i></i><span>Rythme</span></div><b class="pk pk-r">${keyR}</b></div>
+        <div class="hud-hint">${hint}</div>
         ${this.mode === "duel" ? `<div class="hud-tag" style="color:${v.boat.color}">${v.boat.name}</div>` : ""}`;
       v.el = el;
       v.q = s => el.querySelector(s);
@@ -248,21 +265,29 @@ export class Race {
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
     for (const b of this.players) {
       const sch = this.mode === "duel" ? (b.player === 0 ? SCHEMES.p1 : SCHEMES.p2) : SCHEMES.solo;
-      let fwd = any(sch.fwd) ? 1 : 0, back = any(sch.back) ? 1 : 0, steer = (any(sch.left) ? 1 : 0) - (any(sch.right) ? 1 : 0), sprint = any(sch.sprint) ? 1 : 0;
+      let sl = any(sch.sl) ? 1 : 0, sr = any(sch.sr) ? 1 : 0, fwd = any(sch.fwd) ? 1 : 0, back = any(sch.back) ? 1 : 0, sprint = any(sch.sprint) ? 1 : 0;
       const T = this.touch[b.player] || this.touch[0];
-      fwd = Math.max(fwd, T.fwd); back = Math.max(back, T.back); steer += T.left - T.right; sprint = Math.max(sprint, T.sprint);
+      sl = Math.max(sl, T.sl); sr = Math.max(sr, T.sr); fwd = Math.max(fwd, T.fwd); back = Math.max(back, T.back); sprint = Math.max(sprint, T.sprint);
       const gp = pads[b.player];
       if (gp) {
-        const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0, ax = gp.axes[0] || 0;
-        fwd = Math.max(fwd, rt, gp.buttons[0]?.pressed && false ? 1 : 0); back = Math.max(back, lt);
-        if (Math.abs(ax) > .12) steer -= ax;
-        if (gp.buttons[0]?.pressed) sprint = 1;
+        const v = i => gp.buttons[i]?.value || (gp.buttons[i]?.pressed ? 1 : 0);
+        if (v(4) > .3 || v(6) > .3) sl = 1;           // LB / LT : pagaie gauche
+        if (v(5) > .3 || v(7) > .3) sr = 1;           // RB / RT : pagaie droite
+        if (v(0) > .5) fwd = 1;                       // A : pagaie auto
+        if (v(1) > .5) back = 1;                      // B : rétro
+        if (v(2) > .5) sprint = 1;                    // X : sprint
+        const ax = gp.axes[0] || 0; if (ax < -.5) sl = 1; if (ax > .5) sr = 1;
         const pp = this.padPrev[b.player] || {};
         if (gp.buttons[9]?.pressed && !pp.start) this.paused ? this.o.onResume?.() : this.o.onPause?.();
         if (gp.buttons[3]?.pressed && !pp.y) this.views.forEach(v => { if (v.boat === b) v.camMode = (v.camMode + 1) % 3; });
         this.padPrev[b.player] = { start: gp.buttons[9]?.pressed, y: gp.buttons[3]?.pressed };
       }
-      b.inp = { fwd, back, steer: clamp(steer, -1, 1), sprint };
+      // un appui = un coup mis en file d'attente (0,3 s) : aucun appui rapide n'est perdu
+      const P = b.pad;
+      if (sl && !P.pl) { P.q = 1; P.qT = .3; }
+      if (sr && !P.pr) { P.q = -1; P.qT = .3; }
+      P.pl = sl; P.pr = sr;
+      b.inp = { sl, sr, fwd, back, sprint, steer: 0 };
     }
   }
 
@@ -304,29 +329,76 @@ export class Race {
     if (me && !this.demo) { const gap = b.progress - me.progress; b.rubber = gap > 40 ? .96 : gap < -60 ? 1.04 : 1; }
   }
 
+  // ---------- pagaie : un coup à gauche (Q) ou à droite (D) ----------
+  // Comme un vrai kayak : un coup à gauche pousse l'avant vers la droite, et inversement.
+  // Alterner Q / D en rythme = tout droit et de plus en plus vite. Maintenir un côté = virage appuyé.
+  // Avec S (rétro) : le coup freine et fait pivoter dans l'autre sens.
+  paddle(b, inp, uf, vmax0, dt) {
+    const H = b.H, S = b.st, P = b.pad;
+    P.qT -= dt; if (P.qT <= 0 || this.state !== "racing") P.q = 0;
+    const busy = S.side !== 0 && S.t < 1;
+    if (!busy) { S.idle += dt; if (S.idle > .5) S.rhythm = Math.max(0, S.rhythm - .7 * dt); }
+    let want = 0;
+    if (P.q) want = P.q;                                  // appui (tap)
+    else if (inp.sl && !inp.sr) want = 1;                 // côté maintenu
+    else if (inp.sr && !inp.sl) want = -1;
+    else if (inp.fwd || (inp.sl && inp.sr)) want = S.last ? -S.last : 1; // pagaie auto : alterne toute seule
+    else if (inp.back) want = S.last ? -S.last : 1;       // rétro en alternance
+    // un nouveau coup peut couper la fin du précédent : ça reste fluide quand on enchaîne vite
+    if (want && (!busy || (S.t > .58 && P.q))) {
+      const alt = want !== S.last && S.idle < .5;
+      S.rhythm = alt ? Math.min(1, S.rhythm + .2) : S.rhythm * (want === S.last ? .6 : .8);
+      S.sprint = !!inp.sprint && b.stam > .05;
+      S.side = want; S.t = 0; S.rev = !!inp.back; S.last = want; S.idle = 0; P.q = 0; P.qT = 0;
+      S.dur = (S.sprint ? .34 : .44) * (H.blade === "single" ? 1.08 : 1);
+      S.ev = want; // pour l'éclaboussure et le son
+    }
+    b.sprinting = busy && S.sprint;
+    b.stam = clamp(b.stam + (b.sprinting ? -.32 : .12) * dt, 0, 1);
+    // le bateau garde son cap : la rotation s'amortit vite, il ne tourne pas tout seul
+    b.w *= Math.exp(-4.2 * dt);
+    if (S.side && S.t < 1) {
+      S.t = Math.min(1, S.t + dt / S.dur);
+      const p = Math.sin(Math.PI * S.t);
+      const held = S.side > 0 ? (inp.sl && !inp.sr) : (inp.sr && !inp.sl);
+      S.held += ((held ? 1 : 0) - S.held) * Math.min(1, 8 * dt);
+      const vmax = vmax0 * (1 + .14 * S.rhythm) * (S.sprint ? 1.2 : 1);
+      const thrust = H.accel * 1.95 * (S.sprint ? 1.35 : 1) * (1 - .35 * S.held) * p;
+      if (!S.rev) uf += thrust * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
+      else uf -= thrust * (uf > 0 ? 1.4 : (uf > -1.8 ? .7 : 0)) * dt;
+      const yaw = H.turn * (1.05 + 1.9 * S.held) * (S.rev ? 1.3 : 1) * p;
+      b.w += yaw * -S.side * (S.rev ? -1 : 1) * dt;
+      if (S.t >= 1) S.idle = 0;
+    } else S.held = 0;
+    return uf;
+  }
+
   // ---------- physique ----------
   stepBoat(b, dt) {
     const C = this.C, H = b.H;
     let L = locate(C, b.x, b.z, b.idx); b.idx = L.i; b.loc = L;
     const racing = this.state === "racing" && !b.finished;
-    const inp = (racing || b.finished) ? b.inp : { fwd: 0, back: 0, steer: 0, sprint: 0 };
+    const inp = (racing || b.finished) ? b.inp : { fwd: 0, back: 0, steer: 0, sprint: 0, sl: 0, sr: 0 };
     const fx = L.tx * L.cur, fz = L.tz * L.cur;
     const sa = Math.sin(b.a), ca = Math.cos(b.a);
     let ux = b.vx - (this.state === "countdown" ? 0 : fx), uz = b.vz - (this.state === "countdown" ? 0 : fz);
     let uf = ux * sa + uz * ca, ul = ux * ca - uz * sa;
-    const sprinting = inp.sprint && b.stam > .04 && inp.fwd > 0;
-    b.sprinting = sprinting;
-    b.stam = clamp(b.stam + (sprinting ? -.3 : .11) * dt, 0, 1);
     const mul = (b.skill || 1) * (b.rubber || 1) * (b.finished && b.player != null ? .5 : 1);
-    const vmax = H.vmax * mul * (sprinting ? 1.22 : 1);
-    if (inp.fwd > 0) uf += H.accel * inp.fwd * (sprinting ? 1.5 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
-    if (inp.back > 0) uf -= (uf > 0 ? H.accel * 1.5 : (uf > -1.6 ? H.accel * .7 : 0)) * inp.back * dt;
+    if (b.player != null && !b.finished) {
+      uf = this.paddle(b, inp, uf, H.vmax * mul, dt);
+    } else {
+      const sprinting = inp.sprint && b.stam > .04 && inp.fwd > 0;
+      b.sprinting = sprinting;
+      b.stam = clamp(b.stam + (sprinting ? -.3 : .11) * dt, 0, 1);
+      const vmax = H.vmax * mul * (sprinting ? 1.22 : 1);
+      if (inp.fwd > 0) uf += H.accel * inp.fwd * (sprinting ? 1.5 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
+      if (inp.back > 0) uf -= (uf > 0 ? H.accel * 1.5 : (uf > -1.6 ? H.accel * .7 : 0)) * inp.back * dt;
+      const sgn = uf < -.4 ? -1 : 1;
+      const tgt = inp.steer * H.turn * (.72 + .28 * Math.min(1, Math.abs(uf) / 3)) * sgn;
+      b.w += (tgt - b.w) * Math.min(1, (b.ai ? 7 : 12) * dt);
+    }
     uf -= uf * .16 * dt;
     ul *= Math.exp(-H.grip * dt);
-    // direction : un kayak tourne même à l'arrêt (appel), mais moins vite
-    const sgn = uf < -.4 ? -1 : 1;
-    const tgt = inp.steer * H.turn * (.72 + .28 * Math.min(1, Math.abs(uf) / 3)) * sgn;
-    b.w += (tgt - b.w) * Math.min(1, (b.ai ? 7 : 12) * dt);
     // le courant fait pivoter un bateau en travers
     const cross = Math.sin(wrapA(Math.atan2(L.tx, L.tz) - b.a));
     b.w -= cross * L.cur * .05 * dt * (1 - Math.abs(inp.steer));
@@ -504,7 +576,12 @@ export class Race {
   // ---------- boucle ----------
   loop(now) {
     this.raf = requestAnimationFrame(this.loop);
-    let dt = Math.min(.05, (now - this.last) / 1000); this.last = now;
+    try { this.tick(now); } catch (e) { cancelAnimationFrame(this.raf); this.raf = 0; if (this.o.onError) this.o.onError(e); else console.error(e); }
+  }
+  tick(now) {
+    const raw = (now - this.last) / 1000;
+    let dt = Math.min(.05, raw); this.last = now;
+    this.adapt(raw);
     if (this.paused) { this.render(); return; }
     this.t += dt;
     // compte à rebours
@@ -539,6 +616,17 @@ export class Race {
     this.render();
     if (!this.demo) this.updateHud();
   }
+  // résolution adaptative : si les images ralentissent, on baisse la définition plutôt que la fluidité
+  adapt(raw) {
+    if (this.paused || raw <= 0 || raw > .25) return;
+    this.fpsN = (this.fpsN || 0) + 1; this.fpsT = (this.fpsT || 0) + raw;
+    if (this.fpsT < 2) return;
+    const avg = this.fpsT / this.fpsN; this.fpsN = this.fpsT = 0;
+    let pr = this.pr;
+    if (avg > 1 / 45 && pr > .6) { pr = Math.max(.6, pr - .25); this.prDown = true; }
+    else if (avg < 1 / 58 && pr < this.prMax && !this.prDown && this.t > 6) pr = Math.min(this.prMax, pr + .125);
+    if (pr !== this.pr) { this.pr = pr; this.renderer.setPixelRatio(pr); this.resize(); }
+  }
   collideBoats() {
     const B = this.boats;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
@@ -560,21 +648,37 @@ export class Race {
     const camP = this.views[0].cam.position;
     for (const b of this.boats) {
       const m = b.mesh, ud = m.userData;
+      const near = Math.abs(camP.x - b.x) + Math.abs(camP.z - b.z) < 70;
+      if (b.player != null) {
+        // la pagaie suit exactement les coups du joueur
+        const S = b.st, t = S.t < 1 ? S.t : 1, busy = S.side && S.t < 1;
+        if (ud.single) b.phase = -Math.PI / 2 + TAU * t;
+        else if (S.side) b.phase = S.side < 0 ? Math.PI * t : Math.PI + Math.PI * t;
+        ud.animate(b.phase, busy ? 1 : .3, 0, S.side || -1);
+        if (S.ev) {
+          const side = S.ev, s = Math.sin(b.a), c = Math.cos(b.a);
+          S.ev = 0;
+          if (near) {
+            const bx = b.x + c * side * 1.0 + s * .5, bz = b.z - s * side * 1.0 + c * .5;
+            for (let k = 0; k < 10; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3 + c * side * .8, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3 - s * side * .8, .55);
+            this.sound?.splash(.2, S.rev ? 900 : 1800);
+          }
+        }
+      } else {
       const effort = b.inp.fwd > 0 || b.inp.back > 0 ? 1 : Math.abs(b.inp.steer) * .7;
       const rate = (b.sprinting ? 9.5 : 6.8) * (effort > 0 ? 1 : .15) * (ud.single ? .55 : 1) * (this.state === "racing" ? 1 : .2);
       const prev = b.phase;
       b.phase = (b.phase + rate * dt) % TAU;
       ud.animate(b.phase, this.state === "racing" ? Math.max(.2, effort) : .2, b.inp.steer);
       // éclaboussures quand la pale entre dans l'eau
-      const near = Math.abs(camP.x - b.x) + Math.abs(camP.z - b.z) < 70;
       if (near && effort > .2 && this.state === "racing") {
         const crosses = ud.single ? (prev < Math.PI * .5 && b.phase >= Math.PI * .5) : (Math.sin(prev) * Math.sin(b.phase) < 0);
         if (crosses) {
           const s = Math.sin(b.a), c = Math.cos(b.a), side = ud.single ? -1 : (Math.sin(b.phase) > 0 ? -1 : 1);
           const bx = b.x + c * side * 1.0, bz = b.z - s * side * 1.0;
           for (let k = 0; k < 9; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3, .55);
-          if (b.player != null) this.sound?.splash(.18);
         }
+      }
       }
       // sillage
       const spd = Math.hypot(b.vx - (b.loc?.tx || 0) * (b.loc?.cur || 0), b.vz - (b.loc?.tz || 0) * (b.loc?.cur || 0));
@@ -627,6 +731,13 @@ export class Race {
       const spdRel = Math.hypot(b.vx, b.vz) * 3.6;
       v.q(".h-spd").textContent = Math.round(spdRel);
       v.q(".stam i").style.width = (b.stam * 100).toFixed(0) + "%";
+      const S = b.st, on = S.side && S.t < 1;
+      v.q(".pk-l").classList.toggle("on", on && S.side > 0); v.q(".pk-r").classList.toggle("on", on && S.side < 0);
+      v.q(".pk-l").classList.toggle("next", !on && S.last < 0); v.q(".pk-r").classList.toggle("next", !on && S.last > 0);
+      v.q(".rhythm i").style.width = (S.rhythm * 100).toFixed(0) + "%";
+      // l'aide reste affichée pendant le départ, puis disparaît dès que le joueur a trouvé le rythme
+      const hint = v.q(".hud-hint");
+      if (hint && !v.hintGone && (this.raceT > 9 || S.rhythm > .6)) { v.hintGone = true; hint.classList.add("gone"); }
       const pos = v.q(".h-pos"); if (pos) pos.innerHTML = `${order.indexOf(b) + 1}<small>/${this.boats.length}</small>`;
       const lap = v.q(".h-lap"); if (lap) lap.innerHTML = `${clamp(b.lap + 1, 1, C.laps)}<small>/${C.laps}</small>`;
       const left = v.q(".h-left"); if (left) { const tot = C.closed ? C.L * C.laps : C.sEnd - C.sStart; left.innerHTML = Math.max(0, Math.round(tot - b.progress)) + "<small> m</small>"; }
@@ -650,6 +761,7 @@ export class Race {
   pause() { this.paused = true; this.sound?.ctx?.suspend?.(); }
   resume() { this.paused = false; this.last = performance.now(); this.sound?.resume(); }
   destroy() {
+    this.dead = true;
     cancelAnimationFrame(this.raf); clearTimeout(this.endTimer);
     removeEventListener("resize", this.onResize); removeEventListener("keydown", this.onKey);
     this.views.forEach(v => { clearTimeout(v.msgT); clearTimeout(v.subT); });

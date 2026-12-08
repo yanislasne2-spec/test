@@ -330,3 +330,31 @@ body.racing .topbar{display:none}
 .touch:not(.duo) .tpad.p2{display:none}
 .touch .tpad.p2 .t-right .big{background:rgba(43,212,196,.45)}
 @media (max-width:640px){.logo{font-size:1.2rem}}
+
+/* pagaie : touches gauche / droite + rythme */
+.hud-paddle{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;pointer-events:none}
+.hud-paddle .pk{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:22px;color:#fff;background:rgba(6,18,21,.55);border:2px solid rgba(255,255,255,.18);transition:transform .08s,background .08s,border-color .15s}
+.hud-paddle .pk.next{border-color:var(--aqua)}
+.hud-paddle .pk.on{background:var(--accent);border-color:var(--accent);transform:scale(1.12)}
+.hud-paddle .rhythm{position:relative;width:140px;height:10px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden}
+.hud-paddle .rhythm i{display:block;height:100%;background:linear-gradient(90deg,var(--aqua),var(--accent));transition:width .12s}
+.hud-paddle .rhythm span{position:absolute;left:0;right:0;top:12px;text-align:center;font:600 10px/1 var(--mono, monospace);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.hud-hint{position:absolute;left:50%;bottom:86px;font-family:var(--ui);transform:translateX(-50%);max-width:min(92%,640px);text-align:center;padding:10px 16px;border-radius:12px;background:rgba(6,18,21,.72);color:#fff;font-size:15px;line-height:1.45;pointer-events:none;transition:opacity .6s}
+.hud-hint b{display:inline-block;min-width:1.5em;padding:0 .35em;border-radius:6px;background:var(--accent);color:#061215}
+.hud-hint.gone{opacity:0}
+.hud.duel .hud-hint{font-size:13px;bottom:76px}
+.race.touchmode .hud-paddle{bottom:auto;top:84px}
+.race.touchmode .hud-hint{bottom:auto;top:150px}
+
+/* tactile v3 : un gros bouton par pouce = un côté de pagaie */
+.touch .t-left,.touch .t-right{display:flex;gap:10px;align-items:flex-end}
+.touch .t-col{display:flex;flex-direction:column;gap:10px}
+.touch .t-left .big,.touch .t-right .big{width:128px;height:128px;border-radius:28px;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:rgba(255,122,26,.42);grid-row:auto;grid-column:auto}
+.touch .big small{font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.touch .t-col .sm{width:72px;height:50px;font-size:12px}
+.touch .tpad.p2 .big{background:rgba(43,212,196,.42)}
+.touch.duo .tpad .t-left .big,.touch.duo .tpad .t-right .big{width:92px;height:92px;font-size:26px}
+.touch.duo .tpad .t-col .sm{width:56px;height:40px;font-size:10px}
+.touch.duo .tpad[data-p="0"] .t-right{right:auto;left:calc(14px + 92px + 10px + 56px + 24px)}
+.touch.duo .tpad[data-p="1"] .t-left{left:auto;right:calc(14px + 92px + 10px + 56px + 24px)}
+.touch.duo .tpad[data-p="1"] .t-right{right:14px}
