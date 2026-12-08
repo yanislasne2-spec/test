@@ -1,0 +1,104 @@
+// Données du jeu : bateaux, rivières célèbres, rivaux, sauvegarde locale.
+
+// ---------- coques ----------
+// vmax en m/s (eau calme), accel, turn (rad/s), grip (amortissement latéral), stab (résiste aux chocs), len/wid en mètres
+export const HULLS = {
+  slalom:   { name: "Kayak de slalom", short: "Slalom K1", desc: "Court et vif : tourne sur place.", vmax: 6.2, accel: 3.4, turn: 2.5, grip: 3.2, stab: .55, len: 3.5, wid: .62, seat: "sit", blade: "double", price: 0 },
+  descente: { name: "Kayak de descente", short: "Descente K1", desc: "Long et rapide en ligne droite.", vmax: 7.1, accel: 3.0, turn: 1.75, grip: 4.2, stab: .6, len: 4.5, wid: .55, seat: "sit", blade: "double", price: 0 },
+  canoe:    { name: "Canoë C1", short: "Canoë C1", desc: "À genoux, pagaie simple. Puissant.", vmax: 6.5, accel: 3.6, turn: 2.0, grip: 3.6, stab: .7, len: 3.9, wid: .7, seat: "kneel", blade: "single", price: 0 },
+  sitontop: { name: "Sit-on-top", short: "Sit-on-top", desc: "Large et stable : idéal pour débuter.", vmax: 5.6, accel: 3.0, turn: 2.1, grip: 3.4, stab: .9, len: 3.2, wid: .8, seat: "sit", blade: "double", price: 0 },
+  mer:      { name: "Kayak de mer", short: "Kayak de mer", desc: "Très long, file droit, vitesse de pointe.", vmax: 7.5, accel: 2.6, turn: 1.45, grip: 4.8, stab: .75, len: 5.2, wid: .58, seat: "sit", blade: "double", price: 1500 },
+  sup:      { name: "Stand-up paddle", short: "Paddle", desc: "Debout sur la planche, gare aux chocs.", vmax: 5.9, accel: 3.1, turn: 2.2, grip: 3.0, stab: .45, len: 3.4, wid: .8, seat: "stand", blade: "single", price: 2000 },
+  vaa:      { name: "Va'a polynésienne", short: "Va'a", desc: "Pirogue à balancier, rapide et stable.", vmax: 7.4, accel: 2.9, turn: 1.6, grip: 4.6, stab: .95, len: 5.6, wid: .5, seat: "sit", blade: "single", price: 4000 },
+  raft:     { name: "Raft", short: "Raft", desc: "Indestructible, rebondit sur tout.", vmax: 5.3, accel: 3.0, turn: 1.9, grip: 2.6, stab: 1.0, len: 3.4, wid: 1.6, seat: "sit", blade: "single", price: 3000 },
+  bain:     { name: "Baignoire", short: "Baignoire", desc: "Personne ne sait pourquoi elle va si vite.", vmax: 6.8, accel: 3.8, turn: 2.4, grip: 3.0, stab: .8, len: 1.8, wid: .85, seat: "sit", blade: "double", price: 5000 },
+  or:       { name: "Kayak d'or", short: "Kayak d'or", desc: "Le bateau des champions. Le meilleur partout.", vmax: 7.6, accel: 3.7, turn: 2.3, grip: 4.4, stab: .8, len: 4.0, wid: .6, seat: "sit", blade: "double", price: 10000, gold: true },
+};
+export const HULL_ORDER = ["slalom", "descente", "canoe", "sitontop", "mer", "sup", "vaa", "raft", "bain", "or"];
+
+export const PALETTE = ["#FF7A1A", "#F0553A", "#FFC83D", "#3BD67F", "#2BD4C4", "#2F7CF6", "#8A5CF6", "#FF5C9A", "#F4F1EA", "#1E2428", "#6B4A2E", "#9AA5A8"];
+
+export const COLOR_PARTS = [
+  ["hull", "Coque"], ["deck", "Pont"], ["stripe", "Bande"], ["vest", "Gilet"], ["helmet", "Casque"], ["paddle", "Pagaie"],
+];
+
+export function defaultBoat(hull = "slalom") {
+  return { id: "b" + Date.now().toString(36), hull, name: "Mon kayak", num: "7", stripe: true,
+    colors: { hull: "#FF7A1A", deck: "#F4F1EA", stripe: "#1E2428", vest: "#FFC83D", helmet: "#F0553A", paddle: "#1E2428" } };
+}
+
+// Bateaux offerts au départ
+export const STARTER_BOATS = [
+  { id: "s1", hull: "slalom", name: "Fusée", num: "7", stripe: true, colors: { hull: "#FF7A1A", deck: "#F4F1EA", stripe: "#1E2428", vest: "#FFC83D", helmet: "#F0553A", paddle: "#1E2428" } },
+  { id: "s2", hull: "descente", name: "Flèche", num: "12", stripe: true, colors: { hull: "#2F7CF6", deck: "#F4F1EA", stripe: "#FFC83D", vest: "#F0553A", helmet: "#F4F1EA", paddle: "#1E2428" } },
+  { id: "s3", hull: "canoe", name: "Castor", num: "3", stripe: false, colors: { hull: "#3BD67F", deck: "#1E2428", stripe: "#FFC83D", vest: "#FF7A1A", helmet: "#2F7CF6", paddle: "#6B4A2E" } },
+  { id: "s4", hull: "sitontop", name: "Pépère", num: "21", stripe: false, colors: { hull: "#FFC83D", deck: "#FFC83D", stripe: "#F0553A", vest: "#F0553A", helmet: "#F4F1EA", paddle: "#9AA5A8" } },
+];
+
+// ---------- rivaux (kayakistes simulés) ----------
+export const RIVALS = [
+  ["Lou", "#F0553A"], ["Malo", "#2F7CF6"], ["Inès", "#FF5C9A"], ["Tao", "#3BD67F"], ["Jade", "#8A5CF6"], ["Nils", "#FFC83D"],
+  ["Aya", "#2BD4C4"], ["Hugo", "#F4F1EA"], ["Rose", "#FF7A1A"], ["Sacha", "#9AA5A8"], ["Lina", "#6B4A2E"], ["Yann", "#1E2428"],
+];
+
+// ---------- rivières célèbres (inventées) ----------
+// Les tracés sont générés à partir d'une graine : ils sont toujours identiques.
+export const PRESETS = [
+  { id: "lac", name: "Lac du Matin", blurb: "Eau plate, grande boucle. Parfait pour débuter.", mode: "loop", gen: "loop", seed: 11, width: 22, current: 0, rapids: 0, gates: 0, laps: 2, size: 1.0 },
+  { id: "stade", name: "Stade d'eau vive", blurb: "Le bassin des pros : courant fort, portes de slalom.", mode: "loop", gen: "loop", seed: 27, width: 15, current: 60, rapids: 55, gates: 12, laps: 1, size: 0.75 },
+  { id: "gorges", name: "Gorges sauvages", blurb: "Une longue descente entre les falaises, pleine de rapides.", mode: "ab", gen: "ab", seed: 5, width: 14, current: 70, rapids: 80, gates: 0, laps: 1, size: 1.15, cliffs: 1 },
+  { id: "meandres", name: "Méandres tranquilles", blurb: "Grandes courbes et eau calme dans la campagne.", mode: "ab", gen: "meander", seed: 8, width: 18, current: 30, rapids: 10, gates: 0, laps: 1, size: 1.1 },
+  { id: "serpent", name: "Le Serpent", blurb: "Une boucle qui tourne sans arrêt. Pour les pilotes.", mode: "loop", gen: "loop", seed: 91, width: 13, current: 35, rapids: 25, gates: 0, laps: 2, size: 0.9, wiggle: 1.6 },
+  { id: "glacier", name: "Torrent du Glacier", blurb: "Étroit, pentu, des rochers partout. Accroche-toi.", mode: "ab", gen: "ab", seed: 44, width: 11, current: 95, rapids: 100, gates: 0, laps: 1, size: 0.95, cliffs: 1.4 },
+  { id: "olympique", name: "Bassin olympique", blurb: "Un slalom de 18 portes sur un canal artificiel.", mode: "ab", gen: "ab", seed: 63, width: 15, current: 65, rapids: 45, gates: 18, laps: 1, size: 0.8 },
+  { id: "delta", name: "Delta des Îles", blurb: "Une grande boucle large et rapide autour des îles.", mode: "loop", gen: "loop", seed: 120, width: 26, current: 20, rapids: 15, gates: 0, laps: 2, size: 1.35 },
+];
+
+// ---------- modes ----------
+export const MODES = [
+  { id: "draw", title: "Dessine & pagaie", text: "Trace une rivière sur le tableau et descends-la tout de suite.", tag: "Tableau", art: { preset: "serpent" } },
+  { id: "daily", title: "Défi du jour", text: "Une nouvelle rivière par jour, ton fantôme à battre.", tag: "Quotidien", art: { daily: true } },
+  { id: "slalom", title: "Slalom", text: "Des portes, des piquets et le chrono. +2 s par touche, +50 s par porte ratée.", tag: "Nouveau", art: { preset: "olympique" } },
+  { id: "descente", title: "Descente", text: "De A à B, toujours plus vite, contre cinq rivaux.", art: { preset: "gorges" } },
+  { id: "sprint", title: "Sprint 200 m", text: "Ligne droite, eau plate, cinq couloirs. Pure puissance.", art: { sprint: true } },
+  { id: "cross", title: "Kayak-cross", text: "Quatre bateaux, départ groupé, contacts autorisés.", art: { preset: "glacier" } },
+  { id: "duel", title: "Duel à deux", text: "Écran partagé : ZQSD contre les flèches.", tag: "2 joueurs", art: { preset: "stade" } },
+  { id: "rivers", title: "Rivières célèbres", text: "Huit parcours prêts à descendre, du lac au torrent.", art: { preset: "delta" } },
+];
+
+// ---------- sauvegarde ----------
+const KEY = "pagaie-v1";
+const DEF = { coins: 300, boats: STARTER_BOATS, sel: "s1", owned: ["slalom", "descente", "canoe", "sitontop"], rivers: [], draft: null,
+  times: {}, ghosts: {}, stats: { races: 0, wins: 0, meters: 0, seconds: 0, gates: 0, podiums: 0 }, reward: { last: "", streak: 0 }, settings: { cam: 0 } };
+let S;
+export function load() {
+  try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch { S = structuredClone(DEF); }
+  S.stats = Object.assign(structuredClone(DEF.stats), S.stats);
+  return S;
+}
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch {
+    // plein : on vide les fantômes les plus anciens
+    const k = Object.keys(S.ghosts); if (k.length) { delete S.ghosts[k[0]]; save(); }
+  }
+}
+export const state = () => S;
+export function selectedBoat() { return S.boats.find(b => b.id === S.sel) || S.boats[0]; }
+export function addCoins(n) { S.coins = Math.max(0, Math.round(S.coins + n)); save(); document.dispatchEvent(new Event("coins")); }
+
+export function recordTime(key, entry) {
+  const list = (S.times[key] ||= []);
+  list.push(entry); list.sort((a, b) => a.t - b.t); list.length = Math.min(list.length, 10);
+  save();
+  return list.indexOf(entry);
+}
+export function bestTime(key) { return S.times[key]?.[0]?.t ?? null; }
+
+export function fmt(t, dec = 2) {
+  if (t == null || !isFinite(t)) return "—";
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return (m ? m + ":" + (s < 10 ? "0" : "") : "") + s.toFixed(dec);
+}
+export function todayStr(d = new Date()) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
