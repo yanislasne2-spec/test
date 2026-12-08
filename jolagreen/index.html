@@ -202,7 +202,6 @@ main{position:relative;z-index:2}
 .col.active .title{color:var(--c);-webkit-text-stroke-color:var(--c);text-shadow:0 0 50px var(--glow);transform:scale(1.02)}
 .col.active .sub{color:var(--c2);-webkit-text-stroke-color:var(--c2)}
 .col.active .num,.col.active .theme{color:var(--c)}
-.col.locked .title{-webkit-text-stroke-dasharray:4}
 .lockbar{margin-top:18px;width:min(420px,80vw);position:relative;z-index:4}
 .lockbar .track{height:6px;border:1px solid var(--dim);padding:1px}
 .lockbar .fill{height:100%;background:var(--green);width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
@@ -266,12 +265,7 @@ main{position:relative;z-index:2}
   mask-image:linear-gradient(90deg,#000,transparent 60%);-webkit-mask-image:linear-gradient(90deg,#000,transparent 60%)}
 .s-anime .jp{position:absolute;right:5%;top:8%;writing-mode:vertical-rl;font-family:'Dela Gothic One',sans-serif;font-size:clamp(22px,4.4vw,52px);color:#07110b;line-height:1;text-shadow:0 0 1px #c9f5d6}
 .s-anime .jp2{position:absolute;left:6%;bottom:12%;font-family:'Dela Gothic One',sans-serif;font-size:clamp(14px,2.4vw,26px);color:#c9f5d6;letter-spacing:.1em}
-.s-anime .lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:5%;gap:10px;background:rgba(4,10,6,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.s-anime .lock b{font-family:'Press Start 2P',monospace;font-size:clamp(10px,1.6vw,14px);color:#d9ffe4;letter-spacing:.1em}
-.s-anime .lock .ld{width:50%;height:8px;border:1px solid #8ee6a8;padding:1px}
-.s-anime .lock .ld i{display:block;height:100%;background:#8ee6a8;animation:ld 2.4s ease-in-out infinite}
 @keyframes ld{0%{width:0}80%,100%{width:100%}}
-.s-anime .lock span{font-size:9px;letter-spacing:.4em;color:#8ee6a8}
 
 /* ---------- MENU PILL ---------- */
 .pill{
@@ -509,11 +503,6 @@ main{position:relative;z-index:2}
     <div class="halftone"></div>
     <div class="jp">ジョラグリーン</div>
     <div class="jp2">第三章 · GOTY</div>
-    <div class="lock">
-      <b>FIN DE LA COLLAB J-<span id="gotyDays">23</span></b>
-      <div class="ld"><i></i></div>
-      <span>DISPONIBLE MAINTENANT</span>
-    </div>
   </div>
 </div>
 
@@ -620,7 +609,7 @@ main{position:relative;z-index:2}
     gFill.style.width = done + '%';
     var d = Math.floor(left/864e5), h = Math.floor(left/36e5)%24, m = Math.floor(left/6e4)%60, sec = Math.floor(left/1e3)%60;
     gCount.textContent = left ? (d + 'J ' + pad(h) + 'H ' + pad(m) + 'M ' + pad(sec) + 'S') : 'COLLAB TERMINÉE';
-    gDays.textContent = Math.ceil(left/864e5);
+    if (gDays) gDays.textContent = Math.ceil(left/864e5);
   }
   tick(); setInterval(tick, 1000);
 })();
