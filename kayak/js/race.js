@@ -1,9 +1,11 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=3";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=3";
-import { HULLS, RIVALS, fmt } from "./data.js?v=3";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=4";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=4";
+import { HULLS, RIVALS, fmt } from "./data.js?v=4";
 
 const TAU = Math.PI * 2;
+const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
+const _eye = new THREE.Vector3();
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -112,7 +114,7 @@ export class Race {
     this.rand = rng(opts.seed || 12345);
     this.setupBoats();
     this.players = this.boats.filter(b => b.player != null);
-    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: opts.camMode || 0, k, camPos: null }));
+    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: (opts.camMode || 0) % CAM_NAMES.length, k, camPos: null }));
     this.buildHud();
     this.t = 0; this.raceT = -3.2; this.state = "countdown"; this.paused = false; this.lastCount = 4;
     this.endTimer = null; this.done = false;
@@ -121,7 +123,7 @@ export class Race {
     this.onKey = e => {
       if (this.demo || this.done) return;
       if (e.code === "Escape" || e.code === "KeyP") { this.paused ? this.o.onResume?.() : this.o.onPause?.(); }
-      if (e.code === "KeyC") this.views.forEach(v => v.camMode = (v.camMode + 1) % 3);
+      if (e.code === "KeyC") this.views.forEach(v => this.cycleCam(v));
       if (e.code === "KeyM" && this.sound) this.sound.master.gain.value = this.sound.master.gain.value ? 0 : .6;
     };
     addEventListener("keydown", this.onKey);
@@ -279,7 +281,7 @@ export class Race {
         const ax = gp.axes[0] || 0; if (ax < -.5) sl = 1; if (ax > .5) sr = 1;
         const pp = this.padPrev[b.player] || {};
         if (gp.buttons[9]?.pressed && !pp.start) this.paused ? this.o.onResume?.() : this.o.onPause?.();
-        if (gp.buttons[3]?.pressed && !pp.y) this.views.forEach(v => { if (v.boat === b) v.camMode = (v.camMode + 1) % 3; });
+        if (gp.buttons[3]?.pressed && !pp.y) this.views.forEach(v => { if (v.boat === b) this.cycleCam(v); });
         this.padPrev[b.player] = { start: gp.buttons[9]?.pressed, y: gp.buttons[3]?.pressed };
       }
       // un appui = un coup mis en file d'attente (0,3 s) : aucun appui rapide n'est perdu
@@ -533,9 +535,34 @@ export class Race {
   }
 
   // ---------- caméra ----------
+  // C : poursuite → loin → au ras de l'eau → POV (dans les yeux du kayakiste)
+  cycleCam(v) {
+    v.camMode = (v.camMode + 1) % CAM_NAMES.length; v.camPos = null; v.fov = null;
+    this.sub(v, "Vue : " + CAM_NAMES[v.camMode], "", 1.2);
+    this.o.onCam?.(v.camMode);
+  }
+  povCam(v, dt) {
+    const b = v.boat, cam = v.cam, ud = b.mesh.userData, s = Math.sin(b.a), c = Math.cos(b.a);
+    b.mesh.updateMatrixWorld(true);
+    const eye = (ud.head ? ud.head.getWorldPosition(_eye) : _eye.set(b.x, b.y + 1, b.z));
+    // les yeux sont un peu devant le centre de la tête
+    cam.position.set(eye.x + s * .12, eye.y + .04, eye.z + c * .12);
+    if (b.bump > 0) { cam.position.x += (this.rand() - .5) * b.bump * .12; cam.position.y += (this.rand() - .5) * b.bump * .12; b.bump = Math.max(0, b.bump - dt * 2.5); }
+    // le regard suit un peu le mouvement du buste à chaque coup de pagaie
+    const look = b.a + (ud.paddle ? ud.paddle.rotation.y * .25 : 0);
+    v.look = v.look == null ? look : v.look + wrapA(look - v.look) * Math.min(1, 8 * dt);
+    cam.lookAt(cam.position.x + Math.sin(v.look) * 10, cam.position.y - .9, cam.position.z + Math.cos(v.look) * 10);
+    v.roll = (v.roll || 0) + ((ud.body ? ud.body.rotation.z : 0) * .5 - b.w * .02 - (v.roll || 0)) * Math.min(1, 10 * dt);
+    cam.rotateZ(v.roll);
+    if (b.loc?.foam > .3) cam.position.y += Math.sin(this.t * 31) * .03 * b.loc.foam;
+    const spd = Math.hypot(b.vx, b.vz), fov = 74 + Math.min(10, spd * .8) + (b.sprinting ? 5 : 0);
+    v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
+    cam.fov = v.fov; cam.updateProjectionMatrix();
+  }
   updateCam(v, dt, first) {
     const b = v.boat, cam = v.cam;
     if (this.demo) return this.demoCam(v, dt);
+    if (v.camMode === 3) return this.povCam(v, dt);
     const s = Math.sin(b.a), c = Math.cos(b.a);
     const spd = Math.hypot(b.vx, b.vz);
     const far = v.camMode === 1, low = v.camMode === 2;
@@ -710,12 +737,15 @@ export class Race {
 
   render() {
     const r = this.renderer, H = this.root.clientHeight || innerHeight;
-    if (this.views.length === 1) { r.setScissorTest(false); r.setViewport(0, 0, this.root.clientWidth || innerWidth, H); r.render(this.scene, this.views[0].cam); return; }
+    // en POV, on cache la tête du kayakiste (sinon la caméra est dedans)
+    const heads = v => { for (const b of this.players) for (const m of b.mesh.userData.headParts || []) m.visible = !(v.camMode === 3 && v.boat === b); };
+    if (this.views.length === 1) { heads(this.views[0]); r.setScissorTest(false); r.setViewport(0, 0, this.root.clientWidth || innerWidth, H); r.render(this.scene, this.views[0].cam); return; }
     r.setScissorTest(true);
     for (const v of this.views) {
       const { x, y, w, h } = v.rect;
       r.setViewport(x, y, w, h); r.setScissor(x, y, w, h);
       this.boats.forEach(b => { if (b.mesh.userData.label) b.mesh.userData.label.visible = b !== v.boat; });
+      heads(v);
       r.render(this.scene, v.cam);
     }
   }

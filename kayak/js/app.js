@@ -1,8 +1,8 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=3";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=3";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=3";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=3";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=4";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=4";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=4";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=4";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -172,7 +172,7 @@ function startRace(opts) {
   try {
     race = new Race($("race-canvas"), $("hud"), {
       def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
-      onPause: pause, onResume: resume, onError: raceFailed,
+      onPause: pause, onResume: resume, onError: raceFailed, onCam: m => { S.settings.cam = m; save(); },
       onFinish: res => showResults(res, opts, key, boat),
     });
   } catch (e) { raceFailed(e); return; }
@@ -200,6 +200,7 @@ function stopRace() {
 function pause() { if (!race || race.done) return; race.pause(); $("pause").hidden = false; }
 function resume() { if (!race) return; $("pause").hidden = true; race.resume(); }
 $("pause-btn").onclick = () => race?.paused ? resume() : pause();
+$("cam-btn").onclick = e => { e.currentTarget.blur(); race?.views.forEach(v => race.cycleCam(v)); };
 $("p-resume").onclick = resume;
 $("p-restart").onclick = () => { const o = lastRace; stopRace(); startRace(o); };
 $("p-edit").onclick = () => { const o = lastRace; stopRace(); if (o.def.sprint) { location.hash = "#modes"; route(); return; } showBoardFrom(o.def); };
