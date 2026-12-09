@@ -1,9 +1,10 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=8";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=8";
-import { HULLS, RIVALS, fmt } from "./data.js?v=8";
-import { Fauna } from "./life.js?v=8";
-import { Powers, POWERS } from "./powers.js?v=8";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=9";
+import { setupRenderer, makeEnv } from "./gfx.js?v=9";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=9";
+import { HULLS, RIVALS, fmt } from "./data.js?v=9";
+import { Fauna } from "./life.js?v=9";
+import { Powers, POWERS } from "./powers.js?v=9";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -108,7 +109,8 @@ export class Race {
     this.renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, powerPreference: "high-performance" });
     this.pr = this.prMax = Math.min(devicePixelRatio || 1, dprMax);
     this.renderer.setPixelRatio(this.pr);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    setupRenderer(this.renderer, this.world.biome?.lava ? 1.0 : 1.08);
+    try { this.scene.environment = makeEnv(this.renderer, this.world.biome); } catch (e) { console.warn(e); } // reflets sur coques et casques
     this.views0Far = 4000;
     root.innerHTML = ""; root.appendChild(this.renderer.domElement);
     this.renderer.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); if (!this.demo && !this.done && !this.dead) { this.dead = true; this.o.onError?.(new Error("contexte WebGL perdu (mémoire graphique saturée)")); } });
@@ -247,7 +249,7 @@ export class Race {
   }
   msg(v, text, cls = "", dur = 1.2) {
     const m = v.q(".hud-msg"); if (!m) return;
-    m.textContent = text; m.className = "hud-msg " + cls; m.style.opacity = 1;
+    m.textContent = text; m.className = "hud-msg " + cls; void m.offsetWidth; m.classList.add("pop"); m.style.opacity = 1;
     clearTimeout(v.msgT); if (dur) v.msgT = setTimeout(() => m.style.opacity = 0, dur * 1000);
   }
   sub(v, text, cls = "", dur = 1.6) {
@@ -751,6 +753,7 @@ export class Race {
       }
       m.position.set(b.x, b.y + (b.lift || 0), b.z);
       m.rotation.y = b.a;
+      if (ud.shadow) { const L = b.lift || 0; ud.shadow.position.y = .035 - L; ud.shadow.material.opacity = ud.shadow.userData.baseOpacity * Math.max(.15, 1 - L * .35); const k = 1 + L * .15, bs = ud.shadow.userData.base; ud.shadow.scale.set(bs[0] * k, 1, bs[1] * k); }
       // roulis / tangage
       const bob = Math.sin(this.t * 2.2 + b.phase * .3) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 9 + b.x) * .05;
       ud.body.rotation.z = (b.stun > 0 ? Math.sin(this.t * 14) * .18 : 0) - b.w * .12 + Math.sin(b.phase * (ud.single ? 1 : 2)) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 7 + b.z) * .08;
@@ -850,16 +853,25 @@ export class BoatViewer {
   constructor(el, cfg, opts = {}) {
     this.el = el; this.scene = new THREE.Scene();
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: !!opts.snapshot });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); setupRenderer(this.renderer, 1.1);
+    this.scene.environment = makeEnv(this.renderer);
     el.innerHTML = ""; el.appendChild(this.renderer.domElement);
     this.cam = new THREE.PerspectiveCamera(32, 1, .1, 100);
-    this.scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x2a4a44, 1.6));
-    const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(3, 5, 4); this.scene.add(d);
-    const water = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#1d6f78", roughness: .25, metalness: .1, transparent: true, opacity: .85 }));
+    this.scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x2a4a44, 1.1));
+    const d = new THREE.DirectionalLight(0xfff4e6, 2.2); d.position.set(3, 5, 4); this.scene.add(d);
+    const rim = new THREE.DirectionalLight(0x9fe8ff, 1.2); rim.position.set(-4, 2, -5); this.scene.add(rim);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(4.5, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#14606a", roughness: .12, metalness: .2, transparent: true, opacity: .8 }));
     water.position.y = .02; this.scene.add(water);
+    if (!opts.snapshot) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(4.42, 4.62, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#9fe8ff", transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      ring.position.y = .03; this.scene.add(ring);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(4.62, 5.6, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#5aa8ff", transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.position.y = .025; this.scene.add(halo);
+    }
     this.rot = opts.angle ?? .7; this.auto = !opts.snapshot; this.t = 0;
     this.set(cfg);
     this.resize(); this.onR = () => this.resize(); addEventListener("resize", this.onR);
+    if (!opts.snapshot && window.ResizeObserver) { this.ro = new ResizeObserver(this.onR); this.ro.observe(el); }
     let drag = null;
     el.addEventListener("pointerdown", e => { drag = e.clientX; this.auto = false; });
     addEventListener("pointerup", this.pu = () => drag = null);
@@ -875,12 +887,13 @@ export class BoatViewer {
   resize() { const w = this.el.clientWidth || 300, h = this.el.clientHeight || 200; this.renderer.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   frame() {
     this.t += 1 / 60; if (this.auto) this.rot += .004;
-    this.cam.position.set(Math.sin(this.rot) * this.dist, this.dist * .42, Math.cos(this.rot) * this.dist); this.cam.lookAt(0, .45, 0);
+    const D = this.dist * Math.max(1, 1.3 / this.cam.aspect);
+    this.cam.position.set(Math.sin(this.rot) * D, D * .42, Math.cos(this.rot) * D); this.cam.lookAt(0, .45, 0);
     this.boat.userData.animate(this.t * 3, .8); this.boat.userData.body.position.y = Math.sin(this.t * 2) * .025;
     this.renderer.render(this.scene, this.cam);
   }
   snapshot() { this.frame(); return this.renderer.domElement.toDataURL("image/png"); }
-  destroy() { cancelAnimationFrame(this.raf); removeEventListener("resize", this.onR); removeEventListener("pointerup", this.pu); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove(); }
+  destroy() { cancelAnimationFrame(this.raf); this.ro?.disconnect(); removeEventListener("resize", this.onR); removeEventListener("pointerup", this.pu); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove(); }
 }
 
 // Une seule fabrique d'images de bateaux (évite d'ouvrir un contexte WebGL par vignette)
@@ -888,14 +901,16 @@ let snapR = null; const snapCache = new Map();
 export function boatSnapshot(cfg, w = 480, h = 260) {
   const key = JSON.stringify(cfg) + w + "x" + h;
   if (snapCache.has(key)) return snapCache.get(key);
-  if (!snapR) { snapR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); snapR.outputColorSpace = THREE.SRGBColorSpace; }
+  if (!snapR) { snapR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); setupRenderer(snapR, 1.1); }
   snapR.setPixelRatio(1); snapR.setSize(w, h, false);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, w / h, .1, 100);
-  scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x2a4a44, 1.6));
-  const d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(3, 5, 4); scene.add(d);
-  const boat = makeBoat(cfg); scene.add(boat); boat.userData.animate(1.1, .8);
-  const dist = 3 + (HULLS[cfg.hull] || HULLS.slalom).len * .85 + (cfg.hull === "sup" ? 1.2 : 0);
-  const ly = cfg.hull === "sup" ? .85 : .4;
+  scene.environment = makeEnv(snapR);
+  scene.add(new THREE.HemisphereLight(0xe6f6ff, 0x2a4a44, 1.1));
+  const d = new THREE.DirectionalLight(0xfff4e6, 2.2); d.position.set(3, 5, 4); scene.add(d);
+  const rim = new THREE.DirectionalLight(0x9fe8ff, 1.2); rim.position.set(-4, 2, -5); scene.add(rim);
+  const boat = makeBoat(cfg); if (boat.userData.shadow) boat.userData.shadow.visible = false; scene.add(boat); boat.userData.animate(1.1, .8);
+  const dist = 1.9 + (HULLS[cfg.hull] || HULLS.slalom).len * .7 + (cfg.hull === "sup" ? 1.1 : cfg.hull === "raft" || cfg.hull === "bain" ? .6 : 0);
+  const ly = cfg.hull === "sup" ? .8 : .38;
   cam.position.set(Math.sin(.9) * dist, dist * .38 + ly, Math.cos(.9) * dist); cam.lookAt(0, ly, 0);
   snapR.render(scene, cam);
   const url = snapR.domElement.toDataURL("image/png");

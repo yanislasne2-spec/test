@@ -1,6 +1,6 @@
 // Tableau à dessin : on trace la rivière, on règle courant / rapides, on lance la course.
-import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js?v=8";
-import { state, save } from "./data.js?v=8";
+import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js?v=9";
+import { state, save } from "./data.js?v=9";
 
 let cv, ctx, def, course, drawing = null, undo = [], raceMode = "race", app;
 const $ = id => document.getElementById(id);
@@ -90,9 +90,9 @@ export function showBoard(newDef) {
   def.laps ||= 1; def.size ||= 1;
   delete def.daily; delete def.preset;
   $("board-name").value = def.name || "Ma rivière";
-  const setS = (id, v, txt) => { $("s-" + id).value = v; $("v-" + id).textContent = txt; };
+  const setS = (id, v, txt) => { const i = $("s-" + id), t = $("v-" + id); if (i) i.value = v; if (t) t.textContent = txt; };
   setS("width", def.width, def.width + " m"); setS("current", def.current, def.current + " %"); setS("rapids", def.rapids, def.rapids + " %");
-  setS("gates", def.gates, def.gates || "aucune"); setS("scale", Math.round(def.size * 100), "×" + (+def.size).toFixed(2)); setS("laps", def.laps, def.laps);
+  setS("scale", Math.round(def.size * 100), "×" + (+def.size).toFixed(2)); setS("laps", def.laps, def.laps);
   def.biome ||= "foret";
   setMode(def.mode); syncSeg("#board-race", raceMode); syncSeg("#board-biome", def.biome);
   $("board-hint").hidden = def.pts.length > 0;
@@ -108,7 +108,7 @@ function rebuild() {
   if (!course) { info.textContent = ""; return; }
   const len = course.closed ? course.L * course.laps : course.raceLen;
   const est = len / (5.8 + course.cur.reduce((a, b) => a + b, 0) / course.n * .8);
-  info.textContent = `${Math.round(course.closed ? course.L : course.raceLen)} m${course.closed && course.laps > 1 ? " × " + course.laps + " tours" : ""} · ${course.zones.length} rapide${course.zones.length > 1 ? "s" : ""} · ${course.rocks.length} rocher${course.rocks.length > 1 ? "s" : ""} · ${course.gates.length} porte${course.gates.length > 1 ? "s" : ""} · ≈ ${Math.floor(est / 60)}:${String(Math.round(est % 60)).padStart(2, "0")}`;
+  info.textContent = `${Math.round(course.closed ? course.L : course.raceLen)} m${course.closed && course.laps > 1 ? " × " + course.laps + " tours" : ""} · ${course.zones.length} rapide${course.zones.length > 1 ? "s" : ""} · ${course.rocks.length} rocher${course.rocks.length > 1 ? "s" : ""} · ≈ ${Math.floor(est / 60)}:${String(Math.round(est % 60)).padStart(2, "0")}`;
 }
 
 // ---------- coordonnées ----------
