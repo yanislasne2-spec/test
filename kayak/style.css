@@ -362,3 +362,17 @@ body.racing .topbar{display:none}
 /* bouton vue (C) à côté de la pause */
 .pausebtn.cambtn{right:calc(244px + var(--sar));font-size:18px}
 @media (max-width:760px),(max-height:520px){.pausebtn.cambtn{right:calc(192px + var(--sar))}}
+
+/* jauge Super */
+.hud-power{position:absolute;right:calc(18px + var(--sar));bottom:calc(22px + var(--sab));width:210px;padding:10px 12px;border-radius:14px;background:rgba(6,18,21,.62);border:1px solid rgba(255,255,255,.14);pointer-events:none;transition:transform .15s,border-color .2s}
+.pw-gauge{height:10px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.pw-gauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7b5cff,#ff4fd8);transition:width .15s}
+.pw-label{margin-top:7px;font:700 13px/1.2 var(--ui);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-power.ready{border-color:#ff4fd8;animation:pw-pulse .7s ease-in-out infinite alternate}
+.hud-power.ready .pw-gauge i{background:linear-gradient(90deg,#ff4fd8,#ffd23d)}
+.hud-power.on{border-color:var(--accent)}
+.hud-power.on .pw-gauge i{background:linear-gradient(90deg,var(--accent),#ffd23d)}
+@keyframes pw-pulse{from{transform:scale(1)}to{transform:scale(1.06)}}
+.hud.duel .hud-power{width:170px}
+.race.touchmode .hud-power{bottom:auto;top:150px;right:calc(14px + var(--sar));width:170px}
+.touch .t-col .sm.pow{background:rgba(255,79,216,.45)}

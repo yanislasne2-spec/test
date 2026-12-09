@@ -1,6 +1,6 @@
 // Tableau à dessin : on trace la rivière, on règle courant / rapides / portes, on lance la course.
-import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js?v=5";
-import { state, save } from "./data.js?v=5";
+import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js?v=6";
+import { state, save } from "./data.js?v=6";
 
 let cv, ctx, def, course, drawing = null, undo = [], raceMode = "race", app;
 const $ = id => document.getElementById(id);

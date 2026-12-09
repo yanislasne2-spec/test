@@ -1,8 +1,8 @@
 // Vie du parcours : bêtes, geysers, bombes volcaniques et veines de courant (boost).
 // Chaque biome a ses habitants : grenouilles et poissons en forêt, crocodiles et dauphins
 // sous les tropiques, geysers de lave et bombes volcaniques sur la rivière de lave.
-import { THREE } from "./world.js?v=5";
-import { pointAtS, rng } from "./course.js?v=5";
+import { THREE } from "./world.js?v=6";
+import { pointAtS, rng } from "./course.js?v=6";
 
 const TAU = Math.PI * 2;
 const lam = c => new THREE.MeshLambertMaterial({ color: c });
