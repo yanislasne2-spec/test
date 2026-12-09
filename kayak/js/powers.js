@@ -1,7 +1,7 @@
 // Combat et super-pouvoirs : coup de pied (Espace), jauge « Super » qui se charge au rythme,
 // et cinq pouvoirs (E) : méga-pagaie, bras d'acier, tornade, vague géante, orage.
-import { THREE } from "./world.js?v=8";
-import { pointAtS } from "./course.js?v=8";
+import { THREE } from "./world.js?v=9";
+import { pointAtS } from "./course.js?v=9";
 
 const TAU = Math.PI * 2;
 export const POWERS = {

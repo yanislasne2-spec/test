@@ -1,8 +1,8 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=8";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=8";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=8";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=8";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=9";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=9";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=9";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=9";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -256,6 +256,8 @@ function showResults(res, opts, key, boat) {
   save();
   html += `<div class="earn"><i class="drop"></i> +${earned} gouttes</div>
     <div class="row"><button class="btn" id="r-again">Rejouer</button>${opts.def.sprint ? "" : `<button class="btn ghost" id="r-edit">Modifier la rivière</button>`}<button class="btn ghost" id="r-quit">Accueil</button></div>`;
+  const win = opts.mode === "duel" || (solo ? bestTime(key) === me.total : me.place === 1);
+  $("results-panel").className = "panel wide results" + (win ? " win" : "");
   $("results-panel").innerHTML = html; $("results").hidden = false;
   $("r-again").onclick = () => { stopRace(); startRace(opts); };
   $("r-edit") && ($("r-edit").onclick = () => { stopRace(); showBoardFrom(opts.def); });
@@ -309,10 +311,15 @@ function saveBoat() {
 $("builder-save").onclick = () => { saveBoat(); toast("« " + edit.name + " » est au garage et sélectionné."); location.hash = "#garage"; };
 $("builder-race").onclick = () => { saveBoat(); const d = state().draft?.pts?.length > 5 ? state().draft : presetById("lac"); startRace({ def: JSON.parse(JSON.stringify(d)), mode: "race", from: "garage" }); };
 
+// ---------- rareté (couleur des tuiles) ----------
+const RAR = [[10000, "mythic", "Mythique"], [5000, "legend", "Légendaire"], [3000, "epic", "Épique"], [1500, "rare", "Rare"], [0, "uncommon", "Classique"]];
+const rarity = h => RAR.find(r => (HULLS[h]?.price || 0) >= r[0]);
+const BIOME_RAR = { foret: ["uncommon", "Forêt"], tropical: ["rare", "Tropical"], lave: ["legend", "Volcan"] };
+
 // ---------- garage ----------
 function showGarage() {
   const S = state(), el = $("garage-list");
-  el.innerHTML = S.boats.map(b => `<article class="boat-card ${b.id === S.sel ? "sel" : ""}"><div class="art"><img alt="" data-b="${b.id}"></div><div class="txt">
+  el.innerHTML = S.boats.map(b => `<article class="boat-card r-${rarity(b.hull)[1]} ${b.id === S.sel ? "sel" : ""}"><div class="art"><span class="rar">${rarity(b.hull)[2]}</span><img alt="" data-b="${b.id}"></div><div class="txt">
     <p class="eyebrow">${HULLS[b.hull].short} · n° ${esc(b.num)}</p><h3>${esc(b.name)}</h3>
     <div class="row">${b.id === S.sel ? `<span class="pill live">Sélectionné</span>` : `<button class="btn small" data-sel="${b.id}">Choisir</button>`}
     <a class="btn small ghost" href="#atelier?id=${b.id}">Modifier</a>${S.boats.length > 1 ? `<button class="btn small ghost" data-del="${b.id}" aria-label="Supprimer">✕</button>` : ""}</div></div></article>`).join("");
@@ -337,7 +344,8 @@ function showShop() {
   const el = $("shop-list");
   el.innerHTML = HULL_ORDER.filter(h => HULLS[h].price > 0).map(h => {
     const H = HULLS[h], own = S.owned.includes(h);
-    return `<article class="boat-card"><div class="art"><img alt="" data-h="${h}"></div><div class="txt"><p class="eyebrow">${own ? "Débloqué" : "Coque"}</p><h3>${H.name}</h3><p class="muted small">${H.desc}</p>
+    const R = rarity(h);
+    return `<article class="boat-card r-${R[1]}"><div class="art"><span class="rar">${R[2]}</span><img alt="" data-h="${h}"></div><div class="txt"><p class="eyebrow">${own ? "Débloqué" : "Coque"}</p><h3>${H.name}</h3><p class="muted small">${H.desc}</p>
       <div class="row">${own ? `<a class="btn small" href="#atelier?hull=${h}">Construire</a>` : `<button class="btn small" data-buy="${h}" ${S.coins < H.price ? "disabled" : ""}>${H.price.toLocaleString("fr-FR")} gouttes</button>`}</div></div></article>`;
   }).join("");
   el.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
@@ -359,7 +367,8 @@ function showRivers(tab) {
   if (!items.length) { el.innerHTML = `<div class="card"><h3>Aucune rivière enregistrée</h3><p class="muted">Dessine une rivière puis appuie sur « Enregistrer ».</p><a class="btn" href="#tableau">Dessiner</a></div>`; return; }
   el.innerHTML = items.map((it, k) => {
     const d = it.def, best = bestTime(courseKey(d));
-    return `<article class="boat-card river-card"><div class="art"><canvas data-k="${k}"></canvas></div><div class="txt">
+    const R = BIOME_RAR[d.biome || "foret"] || BIOME_RAR.foret;
+    return `<article class="boat-card river-card r-${R[0]}"><div class="art"><canvas data-k="${k}"></canvas><span class="rar">${R[1]}</span></div><div class="txt">
       <p class="river-meta">${BIOMES[d.biome || "foret"].emoji} ${BIOMES[d.biome || "foret"].short} · ${d.mode === "loop" ? "Boucle" + (d.laps > 1 ? " · " + d.laps + " tours" : "") : "A → B"} · courant ${d.current} % · rapides ${d.rapids} %</p>
       <h3>${esc(d.name)}</h3>${it.blurb ? `<p class="muted small">${it.blurb}</p>` : ""}
       <p class="river-meta">Ton record : ${fmt(best)}</p>
