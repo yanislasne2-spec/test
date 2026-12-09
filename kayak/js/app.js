@@ -1,8 +1,8 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=7";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=7";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=7";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=7";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=8";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=8";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=8";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=8";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -120,7 +120,7 @@ function launchMode(id) {
   if (id === "draw") return location.hash = "#tableau";
   if (id === "rivers") return location.hash = "#rivieres";
   if (id === "daily") { const d = dailyDef(); return startRace({ def: d, mode: "daily", from: "accueil" }); }
-  if (id === "slalom") return startRace({ def: presetById("olympique"), mode: "slalom", from: "accueil" });
+  if (id === "slalom") return startRace({ def: presetById("olympique"), mode: "race", from: "accueil" }); // ancien lien : plus de slalom
   if (id === "descente") return startRace({ def: presetById("gorges"), mode: "race", from: "accueil" });
   if (id === "sprint") return startRace({ def: sprintDef(), mode: "sprint", from: "accueil" });
   if (id === "cross") { const d = presetById("glacier"); d.gates = 0; return startRace({ def: d, mode: "cross", from: "accueil" }); }
@@ -133,7 +133,7 @@ function pickDuo(fromDef) {
   const opt = b => S.boats.map(x => `<option value="${x.id}">${esc(x.name)} (${HULLS[x.hull].short})</option>`).join("");
   const sel = `style="background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.45em;font:600 .9rem var(--ui);max-width:100%"`;
   modal(`<p class="eyebrow">2 joueurs · écran partagé</p><h2>Jouer à deux</h2>
-    <p class="muted small">Joueur 1 : Q / D pour pagayer (Z auto, S rétro, Maj gauche sprint, Espace coup de pagaie, E super-pouvoir). Joueur 2 : ← / → (↑ auto, ↓ rétro, Maj droite sprint, Entrée coup de pagaie, Ctrl droit super-pouvoir). Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
+    <p class="muted small">Joueur 1 : Q / D pour pagayer (Z auto, S rétro, Maj gauche sprint, Espace coup de pied, E super-pouvoir). Joueur 2 : ← / → (↑ auto, ↓ rétro, Maj droite sprint, Entrée coup de pied, Ctrl droit super-pouvoir). Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
     <div class="seg wide" id="duo-fmt"><button data-v="duel" class="on">Duel 1 contre 1</button><button data-v="ai">À deux + 4 rivaux</button></div>
     <label class="field" style="justify-content:space-between"><span style="color:#FF7A1A;font-weight:700">Joueur 1</span><select id="duo-b1" ${sel}>${opt()}</select></label>
     <label class="field" style="justify-content:space-between"><span style="color:#2BD4C4;font-weight:700">Joueur 2</span><select id="duo-b2" ${sel}>${opt()}</select></label>
@@ -360,15 +360,15 @@ function showRivers(tab) {
   el.innerHTML = items.map((it, k) => {
     const d = it.def, best = bestTime(courseKey(d));
     return `<article class="boat-card river-card"><div class="art"><canvas data-k="${k}"></canvas></div><div class="txt">
-      <p class="river-meta">${BIOMES[d.biome || "foret"].emoji} ${BIOMES[d.biome || "foret"].short} · ${d.mode === "loop" ? "Boucle" + (d.laps > 1 ? " · " + d.laps + " tours" : "") : "A → B"} · courant ${d.current} % · rapides ${d.rapids} %${d.gates ? " · " + d.gates + " portes" : ""}</p>
+      <p class="river-meta">${BIOMES[d.biome || "foret"].emoji} ${BIOMES[d.biome || "foret"].short} · ${d.mode === "loop" ? "Boucle" + (d.laps > 1 ? " · " + d.laps + " tours" : "") : "A → B"} · courant ${d.current} % · rapides ${d.rapids} %</p>
       <h3>${esc(d.name)}</h3>${it.blurb ? `<p class="muted small">${it.blurb}</p>` : ""}
       <p class="river-meta">Ton record : ${fmt(best)}</p>
-      <div class="row"><button class="btn small" data-go="${k}">Course</button><button class="btn small ghost" data-tt="${k}">${d.gates ? "Slalom" : "Chrono"}</button><button class="btn small ghost" data-ed="${k}">Modifier</button>${it.mine ? `<button class="btn small ghost" data-rm="${k}" aria-label="Supprimer">✕</button>` : ""}</div></div></article>`;
+      <div class="row"><button class="btn small" data-go="${k}">Course</button><button class="btn small ghost" data-tt="${k}">Chrono</button><button class="btn small ghost" data-ed="${k}">Modifier</button>${it.mine ? `<button class="btn small ghost" data-rm="${k}" aria-label="Supprimer">✕</button>` : ""}</div></div></article>`;
   }).join("");
   requestAnimationFrame(() => el.querySelectorAll("canvas[data-k]").forEach(cv => thumb(cv, items[+cv.dataset.k].def, { arrows: true })));
   const get = k => JSON.parse(JSON.stringify(items[k].def));
   el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => startRace({ def: get(+b.dataset.go), mode: "race", from: "rivieres" }));
-  el.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { const d = get(+b.dataset.tt); startRace({ def: d, mode: d.gates ? "slalom" : "trial", from: "rivieres" }); });
+  el.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { const d = get(+b.dataset.tt); startRace({ def: d, mode: "trial", from: "rivieres" }); });
   el.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => showBoardFrom(get(+b.dataset.ed)));
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { if (!confirm("Supprimer cette rivière ?")) return; S.rivers.splice(+b.dataset.rm, 1); save(); showRivers("miennes"); });
 }
@@ -376,7 +376,7 @@ function showRivers(tab) {
 // ---------- stats ----------
 function showStats() {
   const s = state().stats, S = state();
-  const cards = [["Courses", s.races], ["Victoires", s.wins], ["Podiums", s.podiums], ["Distance pagayée", (s.meters / 1000).toFixed(1) + " km"], ["Temps sur l'eau", Math.floor(s.seconds / 60) + " min"], ["Portes franchies", s.gates], ["Bateaux", S.boats.length], ["Rivières enregistrées", S.rivers.length], ["Gouttes", S.coins.toLocaleString("fr-FR")]];
+  const cards = [["Courses", s.races], ["Victoires", s.wins], ["Podiums", s.podiums], ["Distance pagayée", (s.meters / 1000).toFixed(1) + " km"], ["Temps sur l'eau", Math.floor(s.seconds / 60) + " min"], ["Bateaux", S.boats.length], ["Rivières enregistrées", S.rivers.length], ["Gouttes", S.coins.toLocaleString("fr-FR")]];
   $("stats-grid").innerHTML = cards.map(([l, v]) => `<div class="card"><span class="muted small">${l}</span><b>${v}</b></div>`).join("");
 }
 

@@ -1,7 +1,7 @@
-// Combat et super-pouvoirs : coup de pagaie (R), jauge « Super » qui se charge au rythme,
+// Combat et super-pouvoirs : coup de pied (Espace), jauge « Super » qui se charge au rythme,
 // et cinq pouvoirs (E) : méga-pagaie, bras d'acier, tornade, vague géante, orage.
-import { THREE } from "./world.js?v=7";
-import { pointAtS } from "./course.js?v=7";
+import { THREE } from "./world.js?v=8";
+import { pointAtS } from "./course.js?v=8";
 
 const TAU = Math.PI * 2;
 export const POWERS = {
@@ -52,14 +52,14 @@ export class Powers {
   }
   say(b, text, cls = "orange", dur = 1.3) { if (b.player == null) return; const v = this.R.views.find(v => v.boat === b); if (v) this.R.sub(v, text, cls, dur); }
 
-  // ---------- coup de pagaie (R) ----------
+  // ---------- coup de pied (Espace) ----------
   tryHit(b) {
     const R = this.R;
     if (b.hitCd > 0 || b.stun > 0 || R.state !== "racing" || b.finished) return false;
     b.hitCd = 1.1; b.swing = 1;
-    let tgt = null, bd = 3.6;
+    let tgt = null, bd = 3.2;
     for (const o of R.boats) { if (o === b || o.finished) continue; const d = Math.hypot(o.x - b.x, o.z - b.z); if (d < bd) { bd = d; tgt = o; } }
-    // le coup part du côté de la cible
+    // le pied part du côté de la cible
     const s = Math.sin(b.a), c = Math.cos(b.a);
     b.swingSide = tgt ? (((tgt.x - b.x) * c - (tgt.z - b.z) * s) > 0 ? 1 : -1) : (R.rand() < .5 ? 1 : -1);
     R.sound?.splash(.15, 2600);
@@ -69,10 +69,10 @@ export class Powers {
     for (let k = 0; k < 14; k++) R.spray.emit(tgt.x, tgt.y + .6, tgt.z, (R.rand() - .5) * 3, 1 + R.rand() * 2, (R.rand() - .5) * 3, .5);
     if (R.rand() < .5) {
       this.stunBoat(tgt, 1);
-      this.say(b, "Étourdi ! 💫", "green"); this.say(tgt, "Coup de pagaie : étourdi !", "red");
+      this.say(b, "Coup de pied : étourdi ! 💫", "green"); this.say(tgt, "Coup de pied : étourdi !", "red");
     } else {
       this.knock(tgt, nx, nz, 6.5, 3.5);
-      this.say(b, "Dégagé ! 💥", "green"); this.say(tgt, "Coup de pagaie : dégagé !", "red");
+      this.say(b, "Coup de pied : dégagé ! 💥", "green"); this.say(tgt, "Coup de pied : dégagé !", "red");
     }
     return true;
   }
@@ -165,7 +165,7 @@ export class Powers {
     const R = this.R, t = this.t += dt;
     for (const b of R.boats) {
       if (b.hitCd > 0) b.hitCd -= dt;
-      if (b.swing > 0) b.swing = Math.max(0, b.swing - dt / .35);
+      if (b.swing > 0) b.swing = Math.max(0, b.swing - dt / .6);
       if (b.stun > 0) { b.stun -= dt; }
       if (b.stars) { b.stars.visible = b.stun > 0; if (b.stun > 0) b.stars.rotation.y += dt * 8; }
       // l'IA charge sa jauge en pagayant

@@ -1,6 +1,6 @@
-// Tableau à dessin : on trace la rivière, on règle courant / rapides / portes, on lance la course.
-import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js?v=7";
-import { state, save } from "./data.js?v=7";
+// Tableau à dessin : on trace la rivière, on règle courant / rapides, on lance la course.
+import { buildCourse, drawCourse2D, randomDef, cleanStroke, BOARD_W, BOARD_H, BIOME_2D } from "./course.js?v=8";
+import { state, save } from "./data.js?v=8";
 
 let cv, ctx, def, course, drawing = null, undo = [], raceMode = "race", app;
 const $ = id => document.getElementById(id);
@@ -48,7 +48,6 @@ export function initBoard(a) {
   bindS("width", "width", v => v + " m");
   bindS("current", "current", v => v + " %");
   bindS("rapids", "rapids", v => v + " %");
-  bindS("gates", "gates", v => v || "aucune");
   bindS("scale", "size", v => "×" + v.toFixed(2), v => v / 100);
   bindS("laps", "laps", v => v);
   $("board-name").oninput = e => { def.name = e.target.value || "Ma rivière"; persist(); };

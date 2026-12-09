@@ -1,5 +1,5 @@
 // Géométrie d'une rivière : tracé lissé, largeur, courant, rapides, rochers, portes, hauteurs.
-import { PRESETS, todayStr } from "./data.js?v=7";
+import { PRESETS, todayStr } from "./data.js?v=8";
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -67,7 +67,7 @@ export function dailyDef(date = new Date()) {
   const def = randomDef(mode, seed);
   def.name = "Défi du " + date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   def.laps = 1; def.daily = day;
-  def.gates = r() < .5 ? 6 + Math.round(r() * 8) : 0;
+  def.gates = 0;
   def.current = Math.max(def.current, 30);
   def.biome = ["foret", "lave", "tropical"][Math.floor(r() * 3)];
   return def;
@@ -194,7 +194,7 @@ export function buildCourse(def) {
   const C = { def, closed, n, x, z, tx, tz, s, w, h, cur, foam, zone, L, sStart, sEnd, raceLen, zones, rocks: [], gates: [], laps: closed ? Math.max(1, def.laps || 1) : 1 };
 
   // portes de slalom
-  const g = def.gates | 0;
+  const g = 0; // plus de portes de slalom : la rivière reste libre
   if (g > 0) {
     const a = sStart + (closed ? 25 : 35), b = sEnd - (closed ? 20 : 25), sp = (b - a) / g;
     for (let k = 0; k < g; k++) {
