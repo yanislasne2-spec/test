@@ -1,7 +1,7 @@
 // Monde 3D : biomes, ciel, montagnes, terrain, eau (ou lave) animée, arbres, rochers, portes, arches, et modèles de bateaux.
 import * as THREE from "../vendor/three.module.min.js";
-import { HULLS } from "./data.js?v=7";
-import { rng, pointAtS } from "./course.js?v=7";
+import { HULLS } from "./data.js?v=8";
+import { rng, pointAtS } from "./course.js?v=8";
 
 export { THREE };
 
@@ -520,6 +520,13 @@ export function makeBoat(cfg, opts = {}) {
   const armM = mat(C.vest);
   const arms = [0, 1].map(() => { const a = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, 1, 6), armM); a.geometry.translate(0, .5, 0); a.geometry.rotateX(Math.PI / 2); pad.add(a); return a; });
   const shoulderY = hips + torsoH - .05;
+  // jambe de coup de pied : repliée et cachée dans le bateau, elle jaillit par-dessus le bord
+  const kick = new THREE.Group(); kick.position.set(0, hips + .3, .12); kick.visible = false; pad.add(kick);
+  const legM = mat("#22303a");
+  const thigh = new THREE.Mesh(new THREE.CylinderGeometry(.075, .085, .5, 8), legM); thigh.rotation.z = Math.PI / 2; thigh.position.x = .25; kick.add(thigh);
+  const shin = new THREE.Mesh(new THREE.CylinderGeometry(.06, .072, .5, 8), legM); shin.rotation.z = Math.PI / 2; shin.position.x = .75; kick.add(shin);
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(.14, .2, .3), mat("#FF7A1A")); shoe.position.set(1.04, .04, .04); kick.add(shoe);
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(.03, .22, .32), mat("#1e2428")); sole.position.set(1.12, .04, .04); kick.add(sole);
   // pagaie
   const paddle = new THREE.Group(); paddle.position.set(0, shoulderY, .32); pad.add(paddle);
   const single = H.blade === "single";
@@ -553,11 +560,15 @@ export function makeBoat(cfg, opts = {}) {
         paddle.position.x = 0;
       }
       if (swing) {
-        // coup de pagaie sur un rival : grand moulinet à plat, du côté visé
+        // coup de pied : on se penche du côté opposé et la jambe se détend vers le rival
         const k = swing.k, sd = swing.side || 1;
-        paddle.rotation.set(0, 0, 0); paddle.position.x = 0;
-        paddle.rotation.y = sd * (-1.3 + 2.6 * Math.sin(k * Math.PI / 2)); paddle.rotation.z = sd * .25;
-      }
+        const e = k < .35 ? Math.sin(k / .35 * Math.PI / 2) : Math.cos((k - .35) / .65 * Math.PI / 2); // détente sèche, retour plus lent
+        kick.visible = true;
+        kick.scale.set(sd * (.25 + .85 * e), 1, 1);
+        kick.rotation.z = sd * (.9 - .65 * e);      // genou levé, puis détente vers le rival, pied un peu en l'air
+        pad.rotation.z = -sd * .38 * e;             // contrepoids : le buste bascule de l'autre côté
+        paddle.rotation.z += -sd * .5 * e;          // la pagaie se lève pour l'équilibre
+      } else if (kick.visible) { kick.visible = false; pad.rotation.z = 0; }
       torso.rotation.y = paddle.rotation.y * .5;
       // mains sur le manche
       paddle.updateMatrix(); paddle.updateMatrixWorld(true);

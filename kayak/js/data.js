@@ -54,7 +54,7 @@ export const RIVALS = [
 // Les tracés sont générés à partir d'une graine : ils sont toujours identiques.
 export const PRESETS = [
   { id: "lac", name: "Lac du Matin", blurb: "Eau plate, grande boucle. Parfait pour débuter.", mode: "loop", gen: "loop", seed: 11, width: 22, current: 0, rapids: 0, gates: 0, laps: 2, size: 1.0, biome: "foret" },
-  { id: "stade", name: "Stade d'eau vive", blurb: "Le bassin des pros : courant fort, portes de slalom.", mode: "loop", gen: "loop", seed: 27, width: 15, current: 60, rapids: 55, gates: 12, laps: 1, size: 0.75, biome: "foret" },
+  { id: "stade", name: "Stade d'eau vive", blurb: "Le bassin des pros : courant fort et vagues partout.", mode: "loop", gen: "loop", seed: 27, width: 15, current: 60, rapids: 55, gates: 12, laps: 1, size: 0.75, biome: "foret" },
   { id: "gorges", name: "Gorges sauvages", blurb: "Une longue descente entre les falaises, pleine de rapides.", mode: "ab", gen: "ab", seed: 5, width: 14, current: 70, rapids: 80, gates: 0, laps: 1, size: 1.15, cliffs: 1, biome: "foret" },
   { id: "volcan", name: "Coulée du Volcan", blurb: "Descends une rivière de lave en fusion. Kayak ignifugé fourni.", mode: "ab", gen: "ab", seed: 77, width: 15, current: 65, rapids: 60, gates: 0, laps: 1, size: 1.1, cliffs: .6, biome: "lave" },
   { id: "lagon", name: "Lagon des Palmiers", blurb: "Eau turquoise, plages de sable et palmiers. Le paradis.", mode: "loop", gen: "loop", seed: 52, width: 20, current: 25, rapids: 15, gates: 0, laps: 2, size: 1.1, biome: "tropical" },
@@ -62,9 +62,9 @@ export const PRESETS = [
   { id: "enfer", name: "Anneau de Feu", blurb: "Une boucle de lave qui serpente au pied du volcan.", mode: "loop", gen: "loop", seed: 13, width: 14, current: 45, rapids: 40, gates: 0, laps: 2, size: .9, wiggle: 1.5, biome: "lave" },
   { id: "serpent", name: "Le Serpent", blurb: "Une boucle qui tourne sans arrêt. Pour les pilotes.", mode: "loop", gen: "loop", seed: 91, width: 13, current: 35, rapids: 25, gates: 0, laps: 2, size: 0.9, wiggle: 1.6, biome: "foret" },
   { id: "glacier", name: "Torrent du Glacier", blurb: "Étroit, pentu, des rochers partout. Accroche-toi.", mode: "ab", gen: "ab", seed: 44, width: 11, current: 95, rapids: 100, gates: 0, laps: 1, size: 0.95, cliffs: 1.4, biome: "foret" },
-  { id: "olympique", name: "Bassin olympique", blurb: "Un slalom de 18 portes sur un canal artificiel.", mode: "ab", gen: "ab", seed: 63, width: 15, current: 65, rapids: 45, gates: 18, laps: 1, size: 0.8, biome: "foret" },
+  { id: "olympique", name: "Bassin olympique", blurb: "Un canal artificiel rapide et technique.", mode: "ab", gen: "ab", seed: 63, width: 15, current: 65, rapids: 45, gates: 18, laps: 1, size: 0.8, biome: "foret" },
   { id: "delta", name: "Delta des Îles", blurb: "Une grande boucle large et rapide autour des îles.", mode: "loop", gen: "loop", seed: 120, width: 26, current: 20, rapids: 15, gates: 0, laps: 2, size: 1.35, biome: "tropical" },
-  { id: "mangrove", name: "Rapides de la Mangrove", blurb: "Une descente tropicale avec des portes cachées sous les palmiers.", mode: "ab", gen: "ab", seed: 31, width: 14, current: 60, rapids: 55, gates: 10, laps: 1, size: 1, biome: "tropical" },
+  { id: "mangrove", name: "Rapides de la Mangrove", blurb: "Une descente tropicale à toute allure sous les palmiers.", mode: "ab", gen: "ab", seed: 31, width: 14, current: 60, rapids: 55, gates: 10, laps: 1, size: 1, biome: "tropical" },
 ];
 
 // ---------- modes ----------
@@ -74,7 +74,6 @@ export const MODES = [
   { id: "volcan", title: "Rivière de lave", text: "Le biome volcan : lave en fusion, braises et ciel rouge.", tag: "Biome", art: { preset: "volcan" } },
   { id: "lagon", title: "Lagon tropical", text: "Le biome tropical : eau turquoise, sable et palmiers.", tag: "Biome", art: { preset: "lagon" } },
   { id: "daily", title: "Défi du jour", text: "Une nouvelle rivière par jour, ton fantôme à battre.", tag: "Quotidien", art: { daily: true } },
-  { id: "slalom", title: "Slalom", text: "Portes, piquets et chrono. +2 s par touche, +50 s par porte ratée.", art: { preset: "olympique" } },
   { id: "descente", title: "Descente", text: "De A à B, toujours plus vite, contre cinq rivaux.", art: { preset: "gorges" } },
   { id: "sprint", title: "Sprint 200 m", text: "Ligne droite, eau plate, cinq couloirs. Pure puissance.", art: { sprint: true } },
   { id: "cross", title: "Kayak-cross", text: "Quatre bateaux, départ groupé, contacts autorisés.", art: { preset: "glacier" } },
