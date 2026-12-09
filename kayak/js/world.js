@@ -1,7 +1,7 @@
 // Monde 3D : biomes, ciel, montagnes, terrain, eau (ou lave) animée, arbres, rochers, portes, arches, et modèles de bateaux.
 import * as THREE from "../vendor/three.module.min.js";
-import { HULLS } from "./data.js?v=5";
-import { rng, pointAtS } from "./course.js?v=5";
+import { HULLS } from "./data.js?v=6";
+import { rng, pointAtS } from "./course.js?v=6";
 
 export { THREE };
 
@@ -539,7 +539,7 @@ export function makeBoat(cfg, opts = {}) {
   const hA = new THREE.Vector3(), hB = new THREE.Vector3(), sh = new THREE.Vector3();
   grp.userData = Object.assign(grp.userData, { body, paddle, blades, single, shaftLen, H, pad,
     // phase : 0..2π, un coup de pagaie par demi-tour (double) ou par tour (simple)
-    animate(phase, effort, steer = 0, side = -1) {
+    animate(phase, effort, steer = 0, side = -1, swing = null) {
       const e = Math.min(1, effort);
       if (single) {
         const ph = Math.sin(phase), sd = side > 0 ? -1 : 1; // side > 0 : pagaie passée à gauche
@@ -551,6 +551,12 @@ export function makeBoat(cfg, opts = {}) {
         paddle.rotation.z = Math.sin(phase) * .55 * Math.max(.25, e);
         paddle.rotation.y = Math.cos(phase) * .45 * e - steer * .25;
         paddle.position.x = 0;
+      }
+      if (swing) {
+        // coup de pagaie sur un rival : grand moulinet à plat, du côté visé
+        const k = swing.k, sd = swing.side || 1;
+        paddle.rotation.set(0, 0, 0); paddle.position.x = 0;
+        paddle.rotation.y = sd * (-1.3 + 2.6 * Math.sin(k * Math.PI / 2)); paddle.rotation.z = sd * .25;
       }
       torso.rotation.y = paddle.rotation.y * .5;
       // mains sur le manche

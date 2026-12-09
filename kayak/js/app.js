@@ -1,8 +1,8 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=5";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=5";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=5";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=5";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=6";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=6";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=6";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=6";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -133,7 +133,7 @@ function pickDuo(fromDef) {
   const opt = b => S.boats.map(x => `<option value="${x.id}">${esc(x.name)} (${HULLS[x.hull].short})</option>`).join("");
   const sel = `style="background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.45em;font:600 .9rem var(--ui);max-width:100%"`;
   modal(`<p class="eyebrow">2 joueurs · écran partagé</p><h2>Jouer à deux</h2>
-    <p class="muted small">Joueur 1 : Q / D pour pagayer (Z auto, S rétro, Maj gauche sprint). Joueur 2 : ← / → (↑ auto, ↓ rétro, Maj droite sprint). Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
+    <p class="muted small">Joueur 1 : Q / D pour pagayer (Z auto, S rétro, Maj gauche sprint, R coup de pagaie, E super-pouvoir). Joueur 2 : ← / → (↑ auto, ↓ rétro, Maj droite sprint, Entrée coup de pagaie, Ctrl droit super-pouvoir). Deux manettes marchent aussi. Sur tablette, chacun a ses boutons de son côté.</p>
     <div class="seg wide" id="duo-fmt"><button data-v="duel" class="on">Duel 1 contre 1</button><button data-v="ai">À deux + 4 rivaux</button></div>
     <label class="field" style="justify-content:space-between"><span style="color:#FF7A1A;font-weight:700">Joueur 1</span><select id="duo-b1" ${sel}>${opt()}</select></label>
     <label class="field" style="justify-content:space-between"><span style="color:#2BD4C4;font-weight:700">Joueur 2</span><select id="duo-b2" ${sel}>${opt()}</select></label>
