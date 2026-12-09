@@ -1,7 +1,7 @@
 // Combat et super-pouvoirs : coup de pagaie (R), jauge « Super » qui se charge au rythme,
 // et cinq pouvoirs (E) : méga-pagaie, bras d'acier, tornade, vague géante, orage.
-import { THREE } from "./world.js?v=6";
-import { pointAtS } from "./course.js?v=6";
+import { THREE } from "./world.js?v=7";
+import { pointAtS } from "./course.js?v=7";
 
 const TAU = Math.PI * 2;
 export const POWERS = {

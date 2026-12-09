@@ -1,9 +1,9 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=6";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=6";
-import { HULLS, RIVALS, fmt } from "./data.js?v=6";
-import { Fauna } from "./life.js?v=6";
-import { Powers, POWERS } from "./powers.js?v=6";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=7";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=7";
+import { HULLS, RIVALS, fmt } from "./data.js?v=7";
+import { Fauna } from "./life.js?v=7";
+import { Powers, POWERS } from "./powers.js?v=7";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -29,8 +29,8 @@ function bindKeys() {
 }
 // sl / sr = coup de pagaie à gauche / à droite ; fwd = pagaie automatique (alterne toute seule)
 const SCHEMES = {
-  solo: { sl: ["KeyA", "k:q", "ArrowLeft"], sr: ["KeyD", "k:d", "ArrowRight"], fwd: ["KeyW", "k:z", "ArrowUp"], back: ["KeyS", "k:s", "ArrowDown"], sprint: ["Space", "ShiftLeft", "ShiftRight"], hit: ["KeyR", "k:r"], pow: ["KeyE", "k:e"] },
-  p1: { sl: ["KeyA", "k:q"], sr: ["KeyD", "k:d"], fwd: ["KeyW", "k:z"], back: ["KeyS", "k:s"], sprint: ["ShiftLeft", "Space"], hit: ["KeyR", "k:r"], pow: ["KeyE", "k:e"] },
+  solo: { sl: ["KeyA", "k:q", "ArrowLeft"], sr: ["KeyD", "k:d", "ArrowRight"], fwd: ["KeyW", "k:z", "ArrowUp"], back: ["KeyS", "k:s", "ArrowDown"], sprint: ["ShiftLeft", "ShiftRight"], hit: ["Space"], pow: ["KeyE", "k:e"] },
+  p1: { sl: ["KeyA", "k:q"], sr: ["KeyD", "k:d"], fwd: ["KeyW", "k:z"], back: ["KeyS", "k:s"], sprint: ["ShiftLeft"], hit: ["Space"], pow: ["KeyE", "k:e"] },
   p2: { sl: ["ArrowLeft"], sr: ["ArrowRight"], fwd: ["ArrowUp"], back: ["ArrowDown"], sprint: ["ShiftRight", "Numpad0"], hit: ["Enter", "NumpadEnter", "Numpad1"], pow: ["ControlRight", "Numpad2", "Slash"] },
 };
 const any = list => list.some(k => keys.has(k) || pressed.has(k));
@@ -212,7 +212,7 @@ export class Race {
       v.powKey = touch ? "touche Super" : p2 ? "Ctrl droit" : "appuie sur E";
       const hint = touch
         ? `Tape <b>Gauche</b> / <b>Droite</b> en alternance pour avancer · garde un côté appuyé pour virer`
-        : `<b>${keyL}</b> pagaie à gauche · <b>${keyR}</b> pagaie à droite · alterne en rythme pour filer tout droit<br>maintiens un côté pour virer (${keyL} → vire à droite) · <b>${p2 ? "↑" : "Z"}</b> auto · <b>${p2 ? "↓" : "S"}</b> rétro<br><b>${p2 ? "Entrée" : "R"}</b> coup de pagaie sur un rival proche · <b>${p2 ? "Ctrl" : "E"}</b> super-pouvoir quand la jauge est pleine`;
+        : `<b>${keyL}</b> pagaie à gauche · <b>${keyR}</b> pagaie à droite · alterne en rythme pour filer tout droit<br>maintiens un côté pour virer (${keyL} → vire à droite) · <b>${p2 ? "↑" : "Z"}</b> auto · <b>${p2 ? "↓" : "S"}</b> rétro<br><b>${p2 ? "Entrée" : "Espace"}</b> coup de pagaie sur un rival proche · <b>${p2 ? "Ctrl" : "E"}</b> super-pouvoir quand la jauge est pleine`;
       const el = document.createElement("div"); el.className = "hud-view"; h.appendChild(el);
       el.innerHTML = `
         <div class="hud-tl">
