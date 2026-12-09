@@ -1,7 +1,7 @@
 // Monde 3D : biomes, ciel, montagnes, terrain, eau (ou lave) animée, arbres, rochers, portes, arches, et modèles de bateaux.
 import * as THREE from "../vendor/three.module.min.js";
-import { HULLS } from "./data.js?v=6";
-import { rng, pointAtS } from "./course.js?v=6";
+import { HULLS } from "./data.js?v=7";
+import { rng, pointAtS } from "./course.js?v=7";
 
 export { THREE };
 
