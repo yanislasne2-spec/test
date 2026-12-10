@@ -1,16 +1,21 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=9";
-import { setupRenderer, makeEnv } from "./gfx.js?v=9";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=9";
-import { HULLS, RIVALS, fmt } from "./data.js?v=9";
-import { Fauna } from "./life.js?v=9";
-import { Powers, POWERS } from "./powers.js?v=9";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=10";
+import { setupRenderer, makeEnv } from "./gfx.js?v=10";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=10";
+import { HULLS, RIVALS, fmt } from "./data.js?v=10";
+import { Fauna } from "./life.js?v=10";
+import { Powers, POWERS } from "./powers.js?v=10";
+import { PADS, PARTNER } from "./net.js?v=10";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
 const _eye = new THREE.Vector3();
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ZERO = { sl: 0, sr: 0, fwd: 0, back: 0, sprint: 0, hit: 0, pow: 0, steer: 0 };
+const newStroke = () => ({ side: 0, t: 1, dur: .44, last: 0, rhythm: 0, idle: 9, rev: false, sprint: false, held: 0, ev: 0, n: 0, sync: false });
+const newPad = () => ({ pl: 0, pr: 0, q: 0, qT: 0 });
 
 // ---------- entrées ----------
 const keys = new Set();
@@ -29,6 +34,7 @@ function bindKeys() {
   addEventListener("blur", () => keys.clear());
 }
 // sl / sr = coup de pagaie à gauche / à droite ; fwd = pagaie automatique (alterne toute seule)
+const mergeIn = (a, b) => { for (const k in b) a[k] = a[k] | b[k]; return a; };
 const SCHEMES = {
   solo: { sl: ["KeyA", "k:q", "ArrowLeft"], sr: ["KeyD", "k:d", "ArrowRight"], fwd: ["KeyW", "k:z", "ArrowUp"], back: ["KeyS", "k:s", "ArrowDown"], sprint: ["ShiftLeft", "ShiftRight"], hit: ["Space"], pow: ["KeyE", "k:e"] },
   p1: { sl: ["KeyA", "k:q"], sr: ["KeyD", "k:d"], fwd: ["KeyW", "k:z"], back: ["KeyS", "k:s"], sprint: ["ShiftLeft"], hit: ["Space"], pow: ["KeyE", "k:e"] },
@@ -102,6 +108,8 @@ export class Race {
     this.root = root; this.hudRoot = hudRoot; this.o = opts;
     this.mode = opts.mode; // race | trial | slalom | daily | sprint | cross | duel | demo
     this.demo = this.mode === "demo";
+    // Duo en ligne : l'hôte fait tourner la course, l'invité affiche ce que l'hôte lui envoie (« marionnette »)
+    this.tandem = this.mode === "tandem"; this.role = opts.role || null; this.puppet = this.role === "guest"; this.net = opts.net || null;
     this.C = opts.course || buildCourse(opts.def);
     this.world = buildWorld(this.C);
     this.scene = this.world.scene; this.scene.userData.spray = this.world.biome?.spray;
@@ -122,12 +130,13 @@ export class Race {
     this.players = this.boats.filter(b => b.player != null);
     try { this.fauna = new Fauna(this); } catch (e) { console.error(e); this.fauna = null; } // la faune ne doit jamais empêcher une course
     try { this.powers = new Powers(this); } catch (e) { console.error(e); this.powers = null; }
-    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: (opts.camMode || 0) % CAM_NAMES.length, k, camPos: null }));
+    this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: (opts.camMode || 0) % CAM_NAMES.length, k, camPos: null, seat: b.crew ? (opts.seat || 0) : 0 }));
     this.buildHud();
-    this.t = 0; this.raceT = -3.2; this.state = "countdown"; this.paused = false; this.lastCount = 4;
+    this.t = 0; this.raceT = -3.2; this.state = this.tandem ? "waiting" : "countdown"; this.paused = false; this.lastCount = 4; this.started = this.demo; this.waitT = 0;
     this.endTimer = null; this.done = false;
     this.onResize = () => this.resize(); addEventListener("resize", this.onResize); this.resize();
     this.touch = [0, 1].map(() => ({ fwd: 0, back: 0, sl: 0, sr: 0, sprint: 0, hit: 0, pow: 0 }));
+    this.sent = {}; this.netT = 0; this.snap = null;
     this.onKey = e => {
       if (this.demo || this.done) return;
       if (e.code === "Escape" || e.code === "KeyP") { this.paused ? this.o.onResume?.() : this.o.onPause?.(); }
@@ -140,6 +149,7 @@ export class Race {
     this.loop = this.loop.bind(this);
     this.raf = requestAnimationFrame(this.loop);
     if (this.demo) { this.raceT = 0; this.state = "racing"; }
+    if (!this.demo) this.addSpeedFx();
   }
 
   setupBoats() {
@@ -148,8 +158,10 @@ export class Race {
       const H = HULLS[cfg.hull] || HULLS.slalom;
       const b = Object.assign({ cfg, H, x: 0, z: 0, y: 0, a: 0, vx: 0, vz: 0, w: 0, stam: 1, phase: Math.random() * TAU, idx: -1, lap: 0, sPrev: 0, progress: 0,
         finished: false, time: null, pen: 0, gNext: 0, touched: new Set(), missed: 0, bump: 0, lapStart: 0, laps: [], skill: 1, lane: 0, laneT: 0, inp: { fwd: 0, back: 0, steer: 0, sprint: 0, sl: 0, sr: 0 }, uf: 0, meters: 0,
-        pad: { pl: 0, pr: 0, q: 0, qT: 0 }, st: { side: 0, t: 1, dur: .44, last: 0, rhythm: 0, idle: 9, rev: false, sprint: false, held: 0, ev: 0 } }, extra);
-      b.mesh = makeBoat(cfg, { label: extra.label, labelColor: extra.labelColor });
+        pad: newPad(), st: newStroke(), spdF: 0 }, extra);
+      b.mesh = makeBoat(cfg, { label: extra.label, labelColor: extra.labelColor, crew2: extra.crew2 });
+      // tandem : deux sièges, chacun avec sa pagaie (0 = avant, 1 = arrière)
+      if (H.tandem) b.crew = [{ st: b.st, pad: b.pad, inp: { ...ZERO } }, { st: newStroke(), pad: newPad(), inp: { ...ZERO } }];
       this.scene.add(b.mesh); boats.push(b); return b;
     };
     const ai = (n) => {
@@ -167,6 +179,10 @@ export class Race {
     };
     const solo = ["trial", "slalom", "daily"].includes(this.mode);
     if (this.mode === "demo") ai(5);
+    else if (this.mode === "tandem") {
+      mk(o.boat, { player: 0, name: o.boat.name || "Tandem", color: "#FF7A1A", crew2: o.crew2 });
+      ai(5);
+    }
     else if (this.mode === "duel") {
       mk(o.boat, { player: 0, name: "Joueur 1", color: "#FF7A1A", label: "J1", labelColor: "#FF7A1A" });
       mk(o.boat2 || o.boat, { player: 1, name: "Joueur 2", color: "#2BD4C4", label: "J2", labelColor: "#2BD4C4" });
@@ -208,15 +224,20 @@ export class Race {
     const solo = ["trial", "slalom", "daily"].includes(this.mode);
     const C = this.C, o2 = this.o;
     const touch = matchMedia("(pointer:coarse)").matches;
+    const crewNames = this.o.crew || ["Avant", "Arrière"];
     this.views.forEach(v => {
       const p2 = this.mode === "duel" && v.boat.player === 1;
       const keyL = touch ? "G" : p2 ? "←" : "Q", keyR = touch ? "D" : p2 ? "→" : "D";
       v.powKey = touch ? "touche Super" : p2 ? "Ctrl droit" : "appuie sur E";
-      const hint = touch
+      const crew = v.boat.crew;
+      const hint = crew
+        ? `Tu pagaies à <b>${v.seat ? "l'arrière" : "l'avant"}</b> du tandem · <b>${keyL}</b> / <b>${keyR}</b> en alternance<br>plantez la pale <b>du même côté au même moment</b> que ton coéquipier : bonus <b>Synchro</b><br>${v.seat ? "à l'arrière, tes coups tournent un peu plus le bateau" : "à l'avant, donne le rythme"} · <b>${touch ? "Pied" : "Espace"}</b> coup de pied · <b>${touch ? "Super" : "E"}</b> super-pouvoir`
+        : touch
         ? `Tape <b>Gauche</b> / <b>Droite</b> en alternance pour avancer · garde un côté appuyé pour virer`
         : `<b>${keyL}</b> pagaie à gauche · <b>${keyR}</b> pagaie à droite · alterne en rythme pour filer tout droit<br>maintiens un côté pour virer (${keyL} → vire à droite) · <b>${p2 ? "↑" : "Z"}</b> auto · <b>${p2 ? "↓" : "S"}</b> rétro<br><b>${p2 ? "Entrée" : "Espace"}</b> coup de pied à un rival proche · <b>${p2 ? "Ctrl" : "E"}</b> super-pouvoir quand la jauge est pleine`;
       const el = document.createElement("div"); el.className = "hud-view"; h.appendChild(el);
       el.innerHTML = `
+        <canvas class="hud-speed"></canvas>
         <div class="hud-tl">
           ${solo ? "" : `<div class="hud-box"><span>Place</span><b class="h-pos">1<small>/${this.boats.length}</small></b></div>`}
           ${C.closed && C.laps > 1 ? `<div class="hud-box"><span>Tour</span><b class="h-lap">1<small>/${C.laps}</small></b></div>` : `<div class="hud-box"><span>Restant</span><b class="h-left">—</b></div>`}
@@ -230,10 +251,12 @@ export class Race {
         <div class="hud-power"><div class="pw-gauge"><i></i></div><div class="pw-label">Super : pagaie en rythme</div></div>
         <div class="hud-paddle"><b class="pk pk-l">${keyL}</b><div class="rhythm"><i></i><span>Rythme</span></div><b class="pk pk-r">${keyR}</b></div>
         <div class="hud-hint">${hint}</div>
+        ${crew ? `<div class="hud-crew"><div class="cw cw-0 ${v.seat === 0 ? "me" : ""}"><span>Avant${v.seat === 0 ? " · toi" : ""}</span><b>${esc(crewNames[0])}</b></div><div class="sync"><i></i><span>Synchro</span></div><div class="cw cw-1 ${v.seat === 1 ? "me" : ""}"><span>Arrière${v.seat === 1 ? " · toi" : ""}</span><b>${esc(crewNames[1])}</b></div></div>` : ""}
         ${this.mode === "duel" ? `<div class="hud-tag" style="color:${v.boat.color}">${v.boat.name}</div>` : ""}`;
       v.el = el;
       v.q = s => el.querySelector(s);
       v.map = el.querySelector(".hud-map");
+      v.speedCv = el.querySelector(".hud-speed");
     });
     // carte : tracé pré-dessiné
     this.mapImg = document.createElement("canvas");
@@ -247,16 +270,18 @@ export class Race {
     drawCourse2D(ctx, this.C, v.T, { noBanks: true, water: "rgba(54,198,208,.85)", simple: false });
     v.mapBase = base; v.dpr = dpr;
   }
-  msg(v, text, cls = "", dur = 1.2) {
-    const m = v.q(".hud-msg"); if (!m) return;
+  msg(v, text, cls = "", dur = 1.2, local = false) {
+    if (!local && this.role === "host" && v.boat.crew) this.net?.send({ t: "say", m: 1, text, cls, dur });
+    const m = v.q?.(".hud-msg"); if (!m) return;
     m.textContent = text; m.className = "hud-msg " + cls; void m.offsetWidth; m.classList.add("pop"); m.style.opacity = 1;
     clearTimeout(v.msgT); if (dur) v.msgT = setTimeout(() => m.style.opacity = 0, dur * 1000);
   }
-  sub(v, text, cls = "", dur = 1.6) {
-    const m = v.q(".hud-sub"); if (!m) return; m.textContent = text; m.className = "hud-sub " + cls;
+  sub(v, text, cls = "", dur = 1.6, local = false) {
+    if (!local && this.role === "host" && v.boat.crew) this.net?.send({ t: "say", m: 0, text, cls, dur });
+    const m = v.q?.(".hud-sub"); if (!m) return; m.textContent = text; m.className = "hud-sub " + cls;
     clearTimeout(v.subT); if (dur) v.subT = setTimeout(() => { m.textContent = ""; }, dur * 1000);
   }
-  allMsg(t, cls, dur) { this.views.forEach(v => this.msg(v, t, cls, dur)); }
+  allMsg(t, cls, dur, local) { this.views.forEach(v => this.msg(v, t, cls, dur, local)); }
 
   resize() {
     const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
@@ -273,42 +298,63 @@ export class Race {
   }
 
   // ---------- entrées joueurs ----------
+  // clavier + tactile + manette de jeu + manette téléphone, pour un joueur de cet écran
+  localInput(b, pads) {
+    const sch = this.mode === "duel" ? (b.player === 0 ? SCHEMES.p1 : SCHEMES.p2) : SCHEMES.solo;
+    let sl = any(sch.sl) ? 1 : 0, sr = any(sch.sr) ? 1 : 0, fwd = any(sch.fwd) ? 1 : 0, back = any(sch.back) ? 1 : 0, sprint = any(sch.sprint) ? 1 : 0;
+    let hit = any(sch.hit) ? 1 : 0, pow = any(sch.pow) ? 1 : 0;
+    // un seul joueur sur cet écran : n'importe quel téléphone connecté le pilote
+    const T = this.touch[b.player] || this.touch[0], R = this.mode === "duel" ? (PADS[b.player]?.read() || ZERO) : mergeIn(PADS[0].read(), PADS[1].read());
+    sl = Math.max(sl, T.sl, R.sl); sr = Math.max(sr, T.sr, R.sr); fwd = Math.max(fwd, T.fwd, R.fwd); back = Math.max(back, T.back, R.back); sprint = Math.max(sprint, T.sprint, R.sprint);
+    hit = Math.max(hit, T.hit, R.hit); pow = Math.max(pow, T.pow, R.pow);
+    const gp = pads[b.player];
+    if (gp) {
+      const v = i => gp.buttons[i]?.value || (gp.buttons[i]?.pressed ? 1 : 0);
+      if (v(4) > .3 || v(6) > .3) sl = 1;           // LB / LT : pagaie gauche
+      if (v(5) > .3 || v(7) > .3) sr = 1;           // RB / RT : pagaie droite
+      if (v(0) > .5) fwd = 1;                       // A : pagaie auto
+      if (v(1) > .5) back = 1;                      // B : rétro
+      if (v(2) > .5) sprint = 1;                    // X : sprint
+      if (v(3) > .5) hit = 1;                       // Y : coup de pied
+      if (v(10) > .5 || v(11) > .5) pow = 1;        // clic d'un stick : super-pouvoir
+      const ax = gp.axes[0] || 0; if (ax < -.5) sl = 1; if (ax > .5) sr = 1;
+      const pp = this.padPrev[b.player] || {};
+      if (gp.buttons[9]?.pressed && !pp.start) this.paused ? this.o.onResume?.() : this.o.onPause?.();
+      if (gp.buttons[8]?.pressed && !pp.sel) this.views.forEach(v => { if (v.boat === b) this.cycleCam(v); });
+      this.padPrev[b.player] = { start: gp.buttons[9]?.pressed, sel: gp.buttons[8]?.pressed };
+    }
+    return { sl, sr, fwd, back, sprint, hit, pow };
+  }
   readInputs() {
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
     for (const b of this.players) {
-      const sch = this.mode === "duel" ? (b.player === 0 ? SCHEMES.p1 : SCHEMES.p2) : SCHEMES.solo;
-      let sl = any(sch.sl) ? 1 : 0, sr = any(sch.sr) ? 1 : 0, fwd = any(sch.fwd) ? 1 : 0, back = any(sch.back) ? 1 : 0, sprint = any(sch.sprint) ? 1 : 0;
-      let hit = any(sch.hit) ? 1 : 0, pow = any(sch.pow) ? 1 : 0;
-      const T = this.touch[b.player] || this.touch[0];
-      sl = Math.max(sl, T.sl); sr = Math.max(sr, T.sr); fwd = Math.max(fwd, T.fwd); back = Math.max(back, T.back); sprint = Math.max(sprint, T.sprint);
-      hit = Math.max(hit, T.hit); pow = Math.max(pow, T.pow);
-      const gp = pads[b.player];
-      if (gp) {
-        const v = i => gp.buttons[i]?.value || (gp.buttons[i]?.pressed ? 1 : 0);
-        if (v(4) > .3 || v(6) > .3) sl = 1;           // LB / LT : pagaie gauche
-        if (v(5) > .3 || v(7) > .3) sr = 1;           // RB / RT : pagaie droite
-        if (v(0) > .5) fwd = 1;                       // A : pagaie auto
-        if (v(1) > .5) back = 1;                      // B : rétro
-        if (v(2) > .5) sprint = 1;                    // X : sprint
-        if (v(3) > .5) hit = 1;                       // Y : coup de pagaie
-        if (v(10) > .5 || v(11) > .5) pow = 1;        // clic d'un stick : super-pouvoir
-        const ax = gp.axes[0] || 0; if (ax < -.5) sl = 1; if (ax > .5) sr = 1;
-        const pp = this.padPrev[b.player] || {};
-        if (gp.buttons[9]?.pressed && !pp.start) this.paused ? this.o.onResume?.() : this.o.onPause?.();
-        if (gp.buttons[8]?.pressed && !pp.sel) this.views.forEach(v => { if (v.boat === b) this.cycleCam(v); });
-        this.padPrev[b.player] = { start: gp.buttons[9]?.pressed, sel: gp.buttons[8]?.pressed };
-      }
-      // un appui = un coup mis en file d'attente (0,3 s) : aucun appui rapide n'est perdu
-      const P = b.pad;
-      if (sl && !P.pl) { P.q = 1; P.qT = .3; }
-      if (sr && !P.pr) { P.q = -1; P.qT = .3; }
-      P.pl = sl; P.pr = sr;
-      if (hit && !P.ph) this.powers?.tryHit(b);
-      if (pow && !P.pp) this.powers?.use(b);
-      P.ph = hit; P.pp = pow;
-      b.inp = { sl, sr, fwd, back, sprint, steer: 0 };
+      const li = this.localInput(b, pads);
+      if (b.crew) {
+        const me = this.o.seat || 0;
+        if (this.puppet) { this.sendInputs(li); this.applyPad(b, b.crew[me], li, me, true); }
+        else { this.applyPad(b, b.crew[me], li, me); this.applyPad(b, b.crew[1 - me], PARTNER.read(), 1 - me); }
+        const x = b.crew[0].inp, y = b.crew[1].inp;
+        b.inp = { sl: x.sl | y.sl, sr: x.sr | y.sr, fwd: x.fwd | y.fwd, back: x.back | y.back, sprint: x.sprint | y.sprint, steer: 0 };
+      } else this.applyPad(b, b, li, 0);
     }
     pressed.clear();
+  }
+  // un appui = un coup mis en file d'attente (0,3 s) : aucun appui rapide n'est perdu
+  applyPad(b, c, li, seat, cosmetic) {
+    const P = c.pad;
+    if (li.sl && !P.pl) { P.q = 1; P.qT = .3; }
+    if (li.sr && !P.pr) { P.q = -1; P.qT = .3; }
+    P.pl = li.sl; P.pr = li.sr;
+    if (!cosmetic) {
+      if (li.hit && !P.ph) { b.kickSeat = seat; this.powers?.tryHit(b); }
+      if (li.pow && !P.pp) this.powers?.use(b);
+    }
+    P.ph = li.hit; P.pp = li.pow;
+    c.inp = { sl: li.sl, sr: li.sr, fwd: li.fwd, back: li.back, sprint: li.sprint, steer: 0 };
+  }
+  // invité : on n'envoie à l'hôte que les changements d'état des touches
+  sendInputs(li) {
+    for (const k in li) if ((this.sent[k] || 0) !== li[k]) { this.sent[k] = li[k]; this.net?.send({ t: "k", k, v: li[k] }); }
   }
 
   // ---------- IA ----------
@@ -354,10 +400,11 @@ export class Race {
   // Comme un vrai kayak : un coup à gauche pousse l'avant vers la droite, et inversement.
   // Alterner Q / D en rythme = tout droit et de plus en plus vite. Maintenir un côté = virage appuyé.
   // Avec S (rétro) : le coup freine et fait pivoter dans l'autre sens.
-  paddle(b, inp, uf, vmax0, dt) {
-    const H = b.H, S = b.st, P = b.pad, M = this.powers ? this.powers.mods(b) : { v: 1, th: 1 };
+  // Tandem : chaque siège a sa pagaie (c = siège, share = part de la poussée) ; first / last encadrent les deux appels.
+  paddle(b, inp, uf, vmax0, dt, c = b, share = 1, first = true, last = true) {
+    const H = b.H, S = c.st, P = c.pad, M = this.powers ? this.powers.mods(b) : { v: 1, th: 1 };
     vmax0 *= M.v;
-    if (M.stun) { P.q = 0; inp = { sl: 0, sr: 0, fwd: 0, back: 0, sprint: 0 }; }        // étourdi : plus de pagaie
+    if (M.stun) { P.q = 0; inp = ZERO; }                                                  // étourdi : plus de pagaie
     else if (M.auto) inp = Object.assign({}, inp, { fwd: 1, sl: 0, sr: 0, back: 0 });   // bras d'acier : ça pagaie tout seul
     P.qT -= dt; if (P.qT <= 0 || this.state !== "racing") P.q = 0;
     const busy = S.side !== 0 && S.t < 1;
@@ -373,33 +420,46 @@ export class Race {
       const alt = want !== S.last && S.idle < .8;
       S.rhythm = alt ? Math.min(1, S.rhythm + .28) : S.rhythm * (want === S.last ? .7 : .85);
       S.sprint = !!inp.sprint && b.stam > .05;
-      S.side = want; S.t = 0; S.rev = !!inp.back; S.last = want; S.idle = 0; P.q = 0; P.qT = 0;
+      S.side = want; S.t = 0; S.rev = !!inp.back; S.last = want; S.idle = 0; P.q = 0; P.qT = 0; S.n++; S.sync = false;
       S.dur = (S.sprint ? .34 : .44) * (H.blade === "single" ? 1.08 : 1) * (M.auto ? .5 : 1);
-      this.powers?.onStroke(b, alt, S.rhythm);
+      this.powers?.onStroke(b, alt, S.rhythm, share);
+      if (b.crew && !this.puppet) this.syncCheck(b, c);
       S.ev = want; // pour l'éclaboussure et le son
       // l'attaque de la pale : un vrai coup de fouet dès qu'on appuie
-      if (!S.rev) { const vm = vmax0 * (1 + .2 * S.rhythm) * (b.boost > 0 ? 1.35 : 1); uf += H.accel * .26 * M.th * (S.sprint ? 1.3 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vm, 2)); }
+      if (!S.rev) { const vm = vmax0 * (1 + .2 * S.rhythm) * (b.boost > 0 ? 1.35 : 1); uf += H.accel * .26 * share * (S.sync ? 1.25 : 1) * M.th * (S.sprint ? 1.3 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vm, 2)); }
     }
-    b.sprinting = busy && S.sprint;
-    b.stam = clamp(b.stam + (b.sprinting ? -.32 : .12) * dt, 0, 1);
-    // le bateau garde son cap : la rotation s'amortit vite, il ne tourne pas tout seul
-    b.w *= Math.exp(-4.2 * dt);
+    if (first) { b.sprinting = false; b.w *= Math.exp(-4.2 * dt); } // le bateau garde son cap : la rotation s'amortit vite
+    b.sprinting = b.sprinting || (busy && S.sprint);
     if (S.side && S.t < 1) {
       S.t = Math.min(1, S.t + dt / S.dur);
       const p = Math.sin(Math.PI * S.t);
       const held = S.side > 0 ? (inp.sl && !inp.sr) : (inp.sr && !inp.sl);
       S.held += ((held ? 1 : 0) - S.held) * Math.min(1, 8 * dt);
-      const vmax = vmax0 * (1 + .2 * S.rhythm) * (S.sprint ? 1.2 : 1) * (b.boost > 0 ? 1.35 : 1);
-      const thrust = H.accel * 2.6 * M.th * (S.sprint ? 1.35 : 1) * (1 - .3 * S.held) * p;
+      const vmax = vmax0 * (1 + .2 * S.rhythm) * (S.sprint ? 1.2 : 1) * (b.boost > 0 ? 1.35 : 1) * (S.sync ? 1.08 : 1);
+      const thrust = H.accel * 2.6 * share * (S.sync ? 1.25 : 1) * M.th * (S.sprint ? 1.35 : 1) * (1 - .3 * S.held) * p;
       if (!S.rev) uf += thrust * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
       else uf -= thrust * (uf > 0 ? 1.4 : (uf > -1.8 ? .7 : 0)) * dt;
-      const yaw = H.turn * (.85 + 2 * S.held) * (S.rev ? 1.3 : 1) * p;
+      // en tandem, le pagayeur arrière tient un peu plus la direction
+      const ys = b.crew ? (c === b.crew[1] ? .72 : .55) : 1;
+      const yaw = H.turn * ys * (.85 + 2 * S.held) * (S.rev ? 1.3 : 1) * p;
       b.w += yaw * -S.side * (S.rev ? -1 : 1) * dt;
       if (S.t >= 1) S.idle = 0;
     } else S.held = 0;
-    // veine de courant : le bateau file même entre deux coups
-    if (b.boost > 0) uf += H.accel * .9 * Math.max(0, 1 - Math.pow(Math.max(0, uf) / (vmax0 * 1.35), 2)) * dt;
+    if (last) {
+      b.stam = clamp(b.stam + (b.sprinting ? -.32 : .12) * dt, 0, 1);
+      // veine de courant : le bateau file même entre deux coups
+      if (b.boost > 0) uf += H.accel * .9 * Math.max(0, 1 - Math.pow(Math.max(0, uf) / (vmax0 * 1.35), 2)) * dt;
+    }
     return uf;
+  }
+  // Synchro : les deux pagayeurs du tandem plantent leur pale du même côté au même moment = bonus de vitesse
+  syncCheck(b, c) {
+    const o = b.crew[c === b.crew[0] ? 1 : 0].st, S = c.st;
+    if (o.side === S.side && o.t < .32 && !o.rev && !S.rev) {
+      S.sync = o.sync = true;
+      b.syncN = (b.syncN || 0) + 1; b.syncLvl = Math.min(1, (b.syncLvl || 0) + .22);
+      if (b.syncN % 6 === 0) { const v = this.views.find(v => v.boat === b); if (v) this.sub(v, `Synchro ×${b.syncN} !`, "good", 1.2); this.sound?.beep(1175, .07, .1); }
+    } else if (o.t > .6 || o.side !== S.side) b.syncN = 0;
   }
 
   // ---------- physique ----------
@@ -414,7 +474,11 @@ export class Race {
     let uf = ux * sa + uz * ca, ul = ux * ca - uz * sa;
     const mul = (b.skill || 1) * (b.rubber || 1) * (b.finished && b.player != null ? .5 : 1);
     if (b.player != null && !b.finished) {
-      uf = this.paddle(b, inp, uf, H.vmax * mul, dt);
+      if (b.crew) {
+        const on = racing || b.finished, [c0, c1] = b.crew;
+        uf = this.paddle(b, on ? c0.inp : ZERO, uf, H.vmax * mul, dt, c0, .62, true, false);
+        uf = this.paddle(b, on ? c1.inp : ZERO, uf, H.vmax * mul, dt, c1, .62, false, true);
+      } else uf = this.paddle(b, inp, uf, H.vmax * mul, dt);
     } else {
       const M = this.powers ? this.powers.mods(b) : { v: 1, th: 1 };
       const inp0 = inp; if (M.stun) inp = { fwd: 0, back: 0, steer: 0, sprint: 0 };
@@ -572,9 +636,10 @@ export class Race {
     this.o.onCam?.(v.camMode);
   }
   povCam(v, dt) {
-    const b = v.boat, cam = v.cam, ud = b.mesh.userData, s = Math.sin(b.a), c = Math.cos(b.a);
+    const b = v.boat, cam = v.cam, ud0 = b.mesh.userData, ud = v.seat && ud0.crew2 ? ud0.crew2 : ud0, s = Math.sin(b.a), c = Math.cos(b.a);
     b.mesh.updateMatrixWorld(true);
     const eye = (ud.head ? ud.head.getWorldPosition(_eye) : _eye.set(b.x, b.y + 1, b.z));
+    const f = b.spdF || 0;
     // les yeux sont un peu devant le centre de la tête
     cam.position.set(eye.x + s * .12, eye.y + .04, eye.z + c * .12);
     if (b.bump > 0) { cam.position.x += (this.rand() - .5) * b.bump * .12; cam.position.y += (this.rand() - .5) * b.bump * .12; b.bump = Math.max(0, b.bump - dt * 2.5); }
@@ -582,10 +647,12 @@ export class Race {
     const look = b.a + (ud.paddle ? ud.paddle.rotation.y * .25 : 0);
     v.look = v.look == null ? look : v.look + wrapA(look - v.look) * Math.min(1, 8 * dt);
     cam.lookAt(cam.position.x + Math.sin(v.look) * 10, cam.position.y - .9, cam.position.z + Math.cos(v.look) * 10);
-    v.roll = (v.roll || 0) + ((ud.body ? ud.body.rotation.z : 0) * .5 - b.w * .02 - (v.roll || 0)) * Math.min(1, 10 * dt);
+    v.roll = (v.roll || 0) + ((ud0.body ? ud0.body.rotation.z : 0) * .5 - b.w * .02 - (v.roll || 0)) * Math.min(1, 10 * dt);
     cam.rotateZ(v.roll);
     if (b.loc?.foam > .3) cam.position.y += Math.sin(this.t * 31) * .03 * b.loc.foam;
-    const spd = Math.hypot(b.vx, b.vz), fov = 74 + Math.min(10, spd * .8) + (b.sprinting ? 5 : 0) + (b.boost > 0 ? 8 : 0) + (b.pow && b.pow !== "orage" ? 8 : 0);
+    if (f > .4) { cam.position.y += Math.sin(this.t * 23) * .006 * f; cam.rotateZ(Math.sin(this.t * 17) * .004 * f); }
+    // la FOV s'ouvre avec la vitesse : effet tunnel quand on file
+    const fov = 72 + 16 * Math.pow(Math.min(1.2, f), 1.2) + (b.sprinting ? 4 : 0) + (b.boost > 0 ? 7 : 0) + (b.pow && b.pow !== "orage" ? 7 : 0);
     v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
     cam.fov = v.fov; cam.updateProjectionMatrix();
   }
@@ -596,7 +663,7 @@ export class Race {
     const s = Math.sin(b.a), c = Math.cos(b.a);
     const spd = Math.hypot(b.vx, b.vz);
     const far = v.camMode === 1, low = v.camMode === 2;
-    const back = (far ? 10 : low ? 3 : 5.2) + b.H.len * .3 + Math.min(spd, 12) * .12, up = far ? 5 : low ? 1.2 : 2.4;
+    const back = (far ? 10 : low ? 3 : 5.2) + b.H.len * .3 + Math.min(spd, 12) * .1 - (b.spdF || 0) * .6, up = (far ? 5 : low ? 1.2 : 2.4) - (b.spdF || 0) * (far ? .6 : .25);
     const tx = b.x - s * back, tz = b.z - c * back;
     let ty = b.y + up;
     const ground = this.world.yAt(tx, tz) + 1;
@@ -611,7 +678,14 @@ export class Race {
     v.roll = (v.roll || 0) + (-b.w * .045 - (v.roll || 0)) * Math.min(1, 6 * dt);
     cam.rotateZ(v.roll);
     if (b.loc?.foam > .3) { cam.position.y += Math.sin(this.t * 31) * .04 * b.loc.foam; }
-    const fov = 62 + Math.min(18, spd * 1.4) + (b.sprinting ? 7 : 0) + (b.boost > 0 ? 10 : 0) + (b.pow && b.pow !== "orage" ? 12 : 0);
+    // impression de vitesse : la caméra recule et s'abaisse, vibre légèrement et la FOV s'élargit
+    const f = b.spdF || 0;
+    if (f > .3) {
+      const q = (f - .3) * (low ? .8 : 1);
+      cam.position.x += Math.sin(this.t * 19.3) * .018 * q; cam.position.y += Math.sin(this.t * 23.7 + 1) * .022 * q;
+      cam.rotateZ(Math.sin(this.t * 2.3) * .012 * q);
+    }
+    const fov = (far ? 58 : 60) + 24 * Math.pow(Math.min(1.2, f), 1.25) + (b.sprinting ? 5 : 0) + (b.boost > 0 ? 9 : 0) + (b.pow && b.pow !== "orage" ? 10 : 0);
     v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
     cam.fov = v.fov; cam.updateProjectionMatrix();
   }
@@ -637,25 +711,25 @@ export class Race {
   }
   tick(now) {
     const raw = (now - this.last) / 1000;
-    let dt = Math.min(.05, raw); this.last = now;
+    let dt = Math.min(.05, Math.max(0, raw)); this.last = now; // (l'horodatage d'une image peut précéder la fin de la construction)
     this.adapt(raw);
     if (this.paused) { this.render(); return; }
     this.t += dt;
-    // compte à rebours
-    if (this.state === "countdown") {
-      this.raceT += dt;
-      const c = Math.ceil(-this.raceT);
-      if (c !== this.lastCount && c >= 0) {
-        this.lastCount = c;
-        if (c > 0 && c <= 3) { this.allMsg(String(c), "", .8); this.sound?.beep(520, .15); }
-      }
-      if (this.raceT >= 0) { this.state = "racing"; this.raceT = 0; this.allMsg("Partez !", "orange", .9); this.sound?.beep(1040, .35); this.boats.forEach(b => b.lapStart = 0); }
-    } else if (!this.done) this.raceT += dt;
+    // départ : attente du coéquipier (Duo en ligne), compte à rebours, course
+    if (this.puppet) this.netState();
+    else if (this.state === "waiting") { this.waitT += dt; if (this.netReady || this.waitT > 25) { this.state = "countdown"; this.raceT = -3.2; } }
+    else if (this.state === "countdown") { this.raceT += dt; if (this.raceT >= 0) { this.state = "racing"; this.raceT = 0; this.boats.forEach(b => b.lapStart = 0); } }
+    else if (!this.done) this.raceT += dt;
+    this.announce();
 
     if (!this.demo) this.readInputs();
-    for (const b of this.boats) if (b.ai) this.aiThink(b);
-    const sub = 3, h = dt / sub;
-    for (let k = 0; k < sub; k++) { for (const b of this.boats) this.stepBoat(b, h); this.collideBoats(); }
+    if (this.puppet) this.puppetStep(dt);
+    else {
+      for (const b of this.boats) if (b.ai) this.aiThink(b);
+      const sub = 3, h = dt / sub;
+      for (let k = 0; k < sub; k++) { for (const b of this.boats) this.stepBoat(b, h); this.collideBoats(); }
+      for (const b of this.players) if (b.syncLvl) b.syncLvl = Math.max(0, b.syncLvl - dt * .3);
+    }
     this.fauna?.update(dt);
     this.powers?.update(dt);
 
@@ -666,15 +740,91 @@ export class Race {
     this.spray.update(dt);
     this.world.update(this.t, this.views[0].cam);
     if (this.ghost) this.updateGhost();
-    if (!this.demo && this.state === "racing" && this.players[0] && !this.players[0].finished) {
+    if (!this.demo && !this.puppet && this.state === "racing" && this.players[0] && !this.players[0].finished) {
       this.recT = (this.recT || 0) + dt;
       if (this.recT >= .1) { this.recT -= .1; const b = this.players[0]; this.rec.push([+b.x.toFixed(2), +b.z.toFixed(2), +b.a.toFixed(3)]); }
     }
     if (this.sound && this.players[0]) this.sound.river(Math.min(1, this.players[0].loc?.cur / 3 || 0) + (this.players[0].loc?.foam || 0) * .5);
     this.views.forEach(v => this.updateCam(v, dt, this.t === dt));
     this.render();
-    if (!this.demo) this.updateHud();
+    if (!this.demo) this.updateHud(dt);
+    if (this.role === "host" && this.net) { this.netT += dt; if (this.netT >= .05) { this.netT = 0; this.net.send(this.snapshot()); } }
   }
+  // annonces du départ (identiques chez l'hôte et chez l'invité)
+  announce() {
+    if (this.demo) return;
+    if (this.state === "waiting") { if (!this.waitShown) { this.waitShown = true; this.allMsg(this.puppet ? "Connexion…" : "En attente du coéquipier…", "small", 0, true); } return; }
+    if (this.state === "countdown") {
+      const c = Math.ceil(-this.raceT);
+      if (c !== this.lastCount && c >= 0) { this.lastCount = c; if (c > 0 && c <= 3) { this.allMsg(String(c), "", .8, true); this.sound?.beep(520, .15); } }
+    }
+    if (this.state === "racing" && !this.started) { this.started = true; this.allMsg("Partez !", "orange", .9, true); this.sound?.beep(1040, .35); }
+  }
+
+  // ---------- Duo en ligne ----------
+  // hôte → invité, 20 fois par seconde : position et état de tous les bateaux, et des deux pagayeurs du tandem
+  snapshot() {
+    const r2 = v => Math.round((v || 0) * 100) / 100, r3 = v => Math.round((v || 0) * 1000) / 1000, pb = this.players[0];
+    return {
+      t: "s", rt: r3(this.raceT), st: this.state === "racing" ? 1 : this.state === "countdown" ? 0 : 2, ft: r2(this.fauna?.t),
+      b: this.boats.map(b => [r2(b.x), r2(b.z), r3(b.a), r2(b.vx), r2(b.vz), r2(b.w), r2(b.lift), r2(b.phase % TAU), r2(b.stun), r2(b.swing), b.swingSide || 0, b.pow || 0, r2(b.powT),
+        r2(b.boost), r2(b.stam), b.finished ? 1 : 0, b.lap, r2(b.progress), b.sprinting ? 1 : 0, r2(b.bump), b.kickSeat || 0, b.time == null ? -1 : r2(b.time), b.pen || 0]),
+      c: pb.crew ? pb.crew.map(c => [c.st.side, r3(c.st.t), r3(c.st.dur), r2(c.st.rhythm), c.st.last, c.st.rev ? 1 : 0, c.st.sync ? 1 : 0, c.st.n]) : [],
+      ch: r2(pb.charge), rd: pb.ready || 0, sy: r2(pb.syncLvl),
+    };
+  }
+  // messages reçus de l'autre PC (l'application route ici ce qui concerne la course)
+  netIn(m) {
+    if (m.t === "ready") this.netReady = true;
+    else if (m.t === "s") { this.snap = m; this.snapAt = performance.now(); }
+    else if (m.t === "say" && this.puppet) { const v = this.views[0]; if (v) m.m ? this.msg(v, m.text, m.cls, m.dur, true) : this.sub(v, m.text, m.cls, m.dur, true); }
+    else if (m.t === "fx" && this.puppet) { if (m.k === "bomb") this.fauna?.dropBomb(m); }
+  }
+  netFx(m) { if (this.role === "host") this.net?.send({ t: "fx", ...m }); }
+  netState() {
+    const S = this.snap; if (!S) { this.state = "waiting"; return; }
+    const age = Math.min(.25, (performance.now() - this.snapAt) / 1000);
+    this.state = S.st === 1 ? "racing" : S.st === 0 ? "countdown" : "waiting";
+    this.raceT = S.rt + (this.state === "waiting" ? 0 : age);
+    if (this.state !== "waiting" && this.waitShown && !this.waitCleared) { this.waitCleared = true; this.allMsg("", "", 0, true); }
+    if (this.fauna && S.ft != null) { const ft = S.ft + age; if (Math.abs(this.fauna.t - ft) > .25) this.fauna.t = ft; } // geysers et crocos à la même cadence
+  }
+  puppetStep(dt) {
+    const S = this.snap, pb = this.players[0], me = this.o.seat || 0;
+    // mon pagayeur réagit tout de suite à mes touches (l'hôte rejoue les mêmes coups de son côté)
+    if (pb?.crew && this.state === "racing") this.paddle(pb, pb.crew[me].inp, 0, pb.H.vmax, dt, pb.crew[me], .62, true, true);
+    if (!S) return;
+    const age = Math.min(.25, (performance.now() - this.snapAt) / 1000);
+    S.b.forEach((a, i) => {
+      const b = this.boats[i]; if (!b) return;
+      const tx = a[0] + a[3] * age, tz = a[1] + a[4] * age, err = Math.hypot(tx - b.x, tz - b.z);
+      const k = err > 6 || !b.netSeen ? 1 : Math.min(1, 12 * dt); b.netSeen = true;
+      b.x += (tx - b.x) * k; b.z += (tz - b.z) * k;
+      b.a = wrapA(b.a + wrapA(a[2] + a[5] * age - b.a) * k);
+      b.vx = a[3]; b.vz = a[4]; b.w = a[5]; b.lift = a[6];
+      if (b.ai) { if (Math.abs(wrapA(a[7] - b.phase)) > .8) b.phase = a[7]; b.inp.fwd = this.state === "racing" ? 1 : 0; }
+      if (a[9] > (b.swing || 0) + .3 && b.player != null) this.sound?.splash(.15, 2600); // coup de pied
+      b.stun = a[8]; b.swing = a[9]; b.swingSide = a[10];
+      const pw = a[11] || null;
+      if (pw !== (b.netPow || null)) { if (pw) { b.pow = pw; b.powT = a[12]; this.powers?.fxStart(b, pw); } else if (b.pow) this.powers?.end(b); b.netPow = pw; }
+      else if (pw) b.powT = a[12];
+      b.boost = a[13]; b.stam = a[14]; b.finished = !!a[15]; b.lap = a[16]; b.progress = a[17]; b.sprinting = !!a[18];
+      if (a[19] > (b.bump || 0) + .2) b.bump = a[19];
+      b.kickSeat = a[20]; b.time = a[21] < 0 ? null : a[21]; b.pen = a[22];
+      const L = locate(this.C, b.x, b.z, b.idx); b.idx = L.i; b.loc = L; b.y = L.h;
+    });
+    if (pb?.crew) {
+      S.c.forEach((cs, i) => {
+        const st = pb.crew[i].st;
+        st.sync = !!cs[6];
+        if (i === me) { st.rhythm = cs[3]; return; }
+        if (cs[7] !== st.n) { st.n = cs[7]; st.ev = cs[0]; }
+        st.side = cs[0]; st.dur = cs[2] || .44; st.t = Math.min(1, cs[1] + (cs[1] < 1 ? age / st.dur : 0)); st.rhythm = cs[3]; st.last = cs[4]; st.rev = !!cs[5];
+      });
+      pb.charge = S.ch; pb.ready = S.rd || null; pb.syncLvl = S.sy;
+    }
+  }
+
   // résolution adaptative : si les images ralentissent, on baisse la définition plutôt que la fluidité
   adapt(raw) {
     if (this.paused || raw <= 0 || raw > .25) return;
@@ -715,20 +865,28 @@ export class Race {
       const m = b.mesh, ud = m.userData;
       const near = Math.abs(camP.x - b.x) + Math.abs(camP.z - b.z) < 70;
       if (b.player != null) {
-        // la pagaie suit exactement les coups du joueur
-        const S = b.st, t = S.t < 1 ? S.t : 1, busy = S.side && S.t < 1;
-        if (ud.single) b.phase = -Math.PI / 2 + TAU * t;
-        else if (S.side) b.phase = S.side < 0 ? Math.PI * t : Math.PI + Math.PI * t;
-        ud.animate(b.phase, busy ? 1 : .3, 0, S.side || -1, b.swing ? { k: 1 - b.swing, side: b.swingSide } : null);
-        if (S.ev) {
-          const side = S.ev, s = Math.sin(b.a), c = Math.cos(b.a);
-          S.ev = 0;
-          if (near) {
-            const bx = b.x + c * side * 1.0 + s * .5, bz = b.z - s * side * 1.0 + c * .5;
-            for (let k = 0; k < 10; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3 + c * side * .8, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3 - s * side * .8, .55);
-            this.sound?.splash(.2, S.rev ? 900 : 1800);
+        // la pagaie suit exactement les coups du joueur (tandem : chaque pagayeur suit son siège)
+        const seats = b.crew ? [[ud, b.crew[0].st, 0], [ud.crew2, b.crew[1].st, 1]] : [[ud, b.st, 0]];
+        for (const [u, S, i] of seats) {
+          if (!u) continue;
+          const t = S.t < 1 ? S.t : 1, busy = S.side && S.t < 1;
+          let ph = b.crew ? (S.ph || 0) : b.phase;
+          if (u.single) ph = -Math.PI / 2 + TAU * t;
+          else if (S.side) ph = S.side < 0 ? Math.PI * t : Math.PI + Math.PI * t;
+          if (b.crew) S.ph = ph; else b.phase = ph;
+          const kicking = b.swing && (b.kickSeat || 0) === i;
+          u.animate(ph, busy ? 1 : .3, 0, S.side || -1, kicking ? { k: 1 - b.swing, side: b.swingSide } : null);
+          if (S.ev) {
+            const side = S.ev, s = Math.sin(b.a), c = Math.cos(b.a), fz = .5 + (b.crew ? (i ? -.95 : .95) : 0);
+            S.ev = 0;
+            if (near) {
+              const bx = b.x + c * side * 1.0 + s * fz, bz = b.z - s * side * 1.0 + c * fz;
+              for (let k = 0; k < 10; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3 + c * side * .8, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3 - s * side * .8, .55);
+              this.sound?.splash(.2, S.rev ? 900 : 1800);
+            }
           }
         }
+        if (b.crew) b.phase = b.crew[0].st.ph || 0;
       } else {
       const effort = b.inp.fwd > 0 || b.inp.back > 0 ? 1 : Math.abs(b.inp.steer) * .7;
       const rate = (b.sprinting ? 9.5 : 6.8) * (effort > 0 ? 1 : .15) * (ud.single ? .55 : 1) * (this.state === "racing" ? 1 : .2);
@@ -754,11 +912,74 @@ export class Race {
       m.position.set(b.x, b.y + (b.lift || 0), b.z);
       m.rotation.y = b.a;
       if (ud.shadow) { const L = b.lift || 0; ud.shadow.position.y = .035 - L; ud.shadow.material.opacity = ud.shadow.userData.baseOpacity * Math.max(.15, 1 - L * .35); const k = 1 + L * .15, bs = ud.shadow.userData.base; ud.shadow.scale.set(bs[0] * k, 1, bs[1] * k); }
-      // roulis / tangage
-      const bob = Math.sin(this.t * 2.2 + b.phase * .3) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 9 + b.x) * .05;
-      ud.body.rotation.z = (b.stun > 0 ? Math.sin(this.t * 14) * .18 : 0) - b.w * .12 + Math.sin(b.phase * (ud.single ? 1 : 2)) * .03 + (b.loc?.foam || 0) * Math.sin(this.t * 7 + b.z) * .08;
-      ud.body.rotation.x = Math.sin(this.t * 1.7 + b.x) * .02 - (b.sprinting ? .03 : 0);
+      // roulis / tangage : plus le bateau va vite, plus la proue se lève et plus il vibre
+      const g = Math.hypot(b.vx, b.vz), f0 = clamp((g - 1.5) / (b.H.vmax * 1.05 - 1.5), 0, 1.5);
+      b.spdF = (b.spdF || 0) + (f0 - (b.spdF || 0)) * Math.min(1, 3 * dt);
+      const f = Math.min(1.2, b.spdF), foam = b.loc?.foam || 0;
+      const S0 = b.crew ? b.crew[0].st : b.st;
+      const pulse = b.player != null ? (S0.side && S0.t < 1 ? Math.sin(Math.PI * S0.t) : 0) : (b.inp.fwd ? Math.max(0, Math.sin(b.phase * (ud.single ? 1 : 2))) : 0);
+      const side = b.player != null ? (S0.side || 0) : (Math.sin(b.phase) > 0 ? -1 : 1);
+      const bob = Math.sin(this.t * (2.2 + 4 * f) + b.phase * .3) * (.03 - .012 * f) + .022 * f + foam * Math.sin(this.t * 9 + b.x) * .05;
+      ud.body.rotation.z = (b.stun > 0 ? Math.sin(this.t * 14) * .18 : 0) - b.w * .12 + Math.sin(b.phase * (ud.single ? 1 : 2)) * (.03 + .02 * f) + foam * Math.sin(this.t * 7 + b.z) * .08;
+      ud.body.rotation.x = Math.sin(this.t * 1.7 + b.x) * .02 - (b.sprinting ? .03 : 0) - .045 * f - .025 * pulse * (.5 + f) + Math.sin(this.t * (7 + 6 * f) + b.z) * .006 * f;
+      ud.body.rotation.y = -side * pulse * .035 * (.4 + .6 * f); // le bateau frétille à chaque coup
       ud.body.position.y = bob;
+      // sillage en V et gerbes d'étrave à grande vitesse
+      if (b.wake) {
+        const op = clamp((f - .2) * .8, 0, .7) * (b.lift > .3 ? 0 : 1);
+        b.wake.visible = op > .01; b.wake.material.opacity = op * (.85 + .15 * Math.sin(this.t * 11 + b.x));
+        const k = .7 + .6 * f; b.wake.scale.set(.75 + .5 * f, 1, k); b.wake.position.z = -(b.H.len / 2 + 3.4 * k - .3);
+      }
+      if (near && f > .55 && this.rand() < (f - .45) * .9) {
+        const s = Math.sin(b.a), c = Math.cos(b.a), h = b.H.len / 2 - .25, sd = this.rand() < .5 ? -1 : 1;
+        this.spray.emit(b.x + s * h + c * sd * .2, b.y + .08, b.z + c * h - s * sd * .2, c * sd * (1.2 + this.rand()) + b.vx * .5, .9 + this.rand() * 1.2, -s * sd * (1.2 + this.rand()) + b.vz * .5, .4);
+      }
+    }
+  }
+  // sillage en V sous chaque bateau (invisible à l'arrêt)
+  addSpeedFx() {
+    // deux bras d'écume qui s'écartent derrière la poupe, doux et irréguliers
+    const c = document.createElement("canvas"); c.width = 128; c.height = 256; const x = c.getContext("2d");
+    x.filter = "blur(1.6px)";
+    for (let k = 0; k < 2; k++) {
+      const sd = k ? 1 : -1;
+      for (let i = 0; i < 260; i++) {
+        const t = Math.pow(Math.random(), .8), y = 252 - t * 250, cx = 64 + sd * (5 + t * 50) + (Math.random() - .5) * (4 + 16 * t);
+        const a = (1 - t * .85) * (.32 + .4 * Math.random());
+        x.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+        x.beginPath(); x.ellipse(cx, y, 1.5 + 4 * t * Math.random() + 1.5, 1.5 + 2 * Math.random(), 0, 0, TAU); x.fill();
+      }
+    }
+    const grd = x.createLinearGradient(0, 256, 0, 0); grd.addColorStop(0, "rgba(255,255,255,.12)"); grd.addColorStop(.6, "rgba(255,255,255,.02)"); grd.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = grd; x.beginPath(); x.moveTo(58, 256); x.lineTo(70, 256); x.lineTo(108, 0); x.lineTo(20, 0); x.closePath(); x.fill();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.PlaneGeometry(4.2, 6.8).rotateX(-Math.PI / 2);
+    for (const b of this.boats) {
+      const w = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: this.scene.userData.spray || 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+      w.position.y = .04; w.renderOrder = 2; w.visible = false; b.mesh.add(w); b.wake = w;
+    }
+  }
+  // lignes de vitesse sur les bords de l'écran (vitesse de pointe, boost, pouvoir)
+  speedLines(v, dt) {
+    const cv = v.speedCv; if (!cv) return;
+    const b = v.boat, want = Math.min(1, clamp(((b.spdF || 0) - .7) / .45, 0, 1) + (b.boost > 0 ? .55 : 0) + (b.pow && b.pow !== "orage" ? .7 : 0));
+    v.slK = (v.slK || 0) + (want - (v.slK || 0)) * Math.min(1, 4 * dt);
+    const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const ctx = cv.getContext("2d");
+    if (cv.width !== Math.round(W / 2)) { cv.width = Math.round(W / 2); cv.height = Math.round(H / 2); }
+    if (v.slK < .03) { if (v.slOn) { ctx.clearRect(0, 0, cv.width, cv.height); v.slOn = false; } return; }
+    v.slOn = true;
+    const w = cv.width, h = cv.height, cx = w / 2, cy = h * .45, R = Math.hypot(w, h) / 2;
+    ctx.clearRect(0, 0, w, h); ctx.lineCap = "round";
+    v.sl ||= Array.from({ length: 36 }, () => ({ a: Math.random() * TAU, r: .35 + Math.random() * .65, l: .06 + Math.random() * .14, s: .7 + Math.random() * .9 }));
+    for (const L of v.sl) {
+      L.r += dt * 1.6 * L.s * (1 + v.slK);
+      if (L.r > 1) { L.r = .35; L.a = Math.random() * TAU; L.l = .06 + Math.random() * .14; L.s = .7 + Math.random() * .9; }
+      const r0 = R * (.4 + L.r * .65), r1 = r0 + R * L.l * (1 + v.slK), ca = Math.cos(L.a), sa = Math.sin(L.a);
+      const a = v.slK * .42 * Math.min(1, (L.r - .35) * 5) * Math.min(1, (1 - L.r) * 6);
+      if (a <= .01) continue;
+      ctx.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`; ctx.lineWidth = .8 + L.s;
+      ctx.beginPath(); ctx.moveTo(cx + ca * r0, cy + sa * r0); ctx.lineTo(cx + ca * r1, cy + sa * r1); ctx.stroke();
     }
   }
   updateGhost() {
@@ -777,7 +998,9 @@ export class Race {
   render() {
     const r = this.renderer, H = this.root.clientHeight || innerHeight;
     // en POV, on cache la tête du kayakiste (sinon la caméra est dedans)
-    const heads = v => { for (const b of this.players) for (const m of b.mesh.userData.headParts || []) m.visible = !(v.camMode === 3 && v.boat === b); };
+    const heads = v => { for (const b of this.players) { const ud = b.mesh.userData, me = v.camMode === 3 && v.boat === b;
+      for (const m of ud.headParts || []) m.visible = !(me && !v.seat);
+      for (const m of ud.crew2?.headParts || []) m.visible = !(me && v.seat); } };
     if (this.views.length === 1) { heads(this.views[0]); r.setScissorTest(false); r.setViewport(0, 0, this.root.clientWidth || innerWidth, H); r.render(this.scene, this.views[0].cam); return; }
     r.setScissorTest(true);
     for (const v of this.views) {
@@ -790,7 +1013,7 @@ export class Race {
   }
 
   // ---------- HUD ----------
-  updateHud() {
+  updateHud(dt = 1 / 60) {
     this.hudT = (this.hudT || 0) + 1;
     const order = this.boats.slice().sort((a, b) => (b.finished - a.finished) || (a.finished && b.finished ? a.total - b.total : b.progress - a.progress));
     for (const v of this.views) {
@@ -800,7 +1023,12 @@ export class Race {
       const spdRel = Math.hypot(b.vx, b.vz) * 3.6;
       v.q(".h-spd").textContent = Math.round(spdRel);
       v.q(".stam i").style.width = (b.stam * 100).toFixed(0) + "%";
-      const S = b.st, on = S.side && S.t < 1;
+      const S = b.crew ? b.crew[v.seat].st : b.st, on = S.side && S.t < 1;
+      if (b.crew) {
+        for (let i = 0; i < 2; i++) { const c = b.crew[i].st, el = v.q(".cw-" + i); el?.classList.toggle("on", !!c.side && c.t < .5); }
+        const sy = v.q(".sync"); if (sy) { sy.firstChild.style.width = ((b.syncLvl || 0) * 100).toFixed(0) + "%"; sy.classList.toggle("hot", (b.syncLvl || 0) > .6); }
+      }
+      this.speedLines(v, dt);
       v.q(".pk-l").classList.toggle("on", on && S.side > 0); v.q(".pk-r").classList.toggle("on", on && S.side < 0);
       v.q(".pk-l").classList.toggle("next", !on && S.last < 0); v.q(".pk-r").classList.toggle("next", !on && S.last > 0);
       v.q(".rhythm i").style.width = (S.rhythm * 100).toFixed(0) + "%";
@@ -834,6 +1062,16 @@ export class Race {
     }
   }
 
+  // état résumé envoyé à la manette téléphone du joueur p
+  status(p = 0) {
+    const b = this.players[p] || this.players[0]; if (!b) return null;
+    const v = this.views.find(v => v.boat === b), S = b.crew ? b.crew[v?.seat || 0].st : b.st;
+    const order = this.boats.slice().sort((a, c) => (c.finished - a.finished) || (a.finished && c.finished ? a.total - c.total : c.progress - a.progress));
+    return { s: this.done ? "end" : this.state, kmh: Math.round(Math.hypot(b.vx, b.vz) * 3.6), pl: order.indexOf(b) + 1, n: this.boats.length, rh: +S.rhythm.toFixed(2),
+      ch: +(b.charge || 0).toFixed(2), rd: b.ready ? POWERS[b.ready].icon + " " + POWERS[b.ready].name : "", pw: b.pow ? POWERS[b.pow].icon + " " + POWERS[b.pow].name : "",
+      side: S.side && S.t < 1 ? S.side : 0, last: S.last || 0, stun: b.stun > 0 ? 1 : 0, cam: v ? CAM_NAMES[v.camMode] : "", fin: b.finished ? 1 : 0, sy: b.crew ? +(b.syncLvl || 0).toFixed(2) : -1, bump: +(b.bump || 0).toFixed(2) };
+  }
+
   // ---------- contrôle ----------
   pause() { this.paused = true; this.sound?.ctx?.suspend?.(); }
   resume() { this.paused = false; this.last = performance.now(); this.sound?.resume(); }
@@ -843,6 +1081,7 @@ export class Race {
     removeEventListener("resize", this.onResize); removeEventListener("keydown", this.onKey);
     this.views.forEach(v => { clearTimeout(v.msgT); clearTimeout(v.subT); });
     this.fauna?.dispose(); this.powers?.dispose(); this.world.dispose(); this.spray.geo.dispose();
+    const w0 = this.boats.find(b => b.wake)?.wake; if (w0) { w0.geometry.dispose(); w0.material.map?.dispose(); this.boats.forEach(b => b.wake?.material.dispose()); }
     this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
     this.sound?.stop(); this.hudRoot.innerHTML = "";
   }

@@ -1,11 +1,11 @@
 // Monde 3D : biomes, ciel nuageux, montagnes, terrain texturé, eau (ou lave) animée, végétation dense,
 // décor d'événement (arches gonflables, tribunes et public, drapeaux, ponton, stands) et vie (oiseaux).
-import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=9";
-import { rng, pointAtS } from "./course.js?v=9";
-import { hullProp } from "./boat3d.js?v=9";
+import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=10";
+import { rng, pointAtS } from "./course.js?v=10";
+import { hullProp } from "./boat3d.js?v=10";
 
 export { THREE, textTex };
-export { makeBoat } from "./boat3d.js?v=9";
+export { makeBoat } from "./boat3d.js?v=10";
 
 // ---------- biomes ----------
 export const BIOME_LOOKS = {

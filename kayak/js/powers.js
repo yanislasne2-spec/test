@@ -1,7 +1,7 @@
 // Combat et super-pouvoirs : coup de pied (Espace), jauge « Super » qui se charge au rythme,
 // et cinq pouvoirs (E) : méga-pagaie, bras d'acier, tornade, vague géante, orage.
-import { THREE } from "./world.js?v=9";
-import { pointAtS } from "./course.js?v=9";
+import { THREE } from "./world.js?v=10";
+import { pointAtS } from "./course.js?v=10";
 
 const TAU = Math.PI * 2;
 export const POWERS = {
@@ -37,12 +37,14 @@ export class Powers {
 
   // ---------- jauge ----------
   // appelé à chaque nouveau coup de pagaie d'un joueur
-  onStroke(b, alt, rhythm) {
-    if (b.pow || b.ready) return;
-    if (alt && rhythm > .35) b.charge = Math.min(1, b.charge + .03 + .06 * rhythm);
+  // (k : part du coup en tandem, chaque pagayeur charge la jauge commune)
+  onStroke(b, alt, rhythm, k = 1) {
+    if (b.pow || b.ready || this.R.puppet) return;
+    if (alt && rhythm > .35) b.charge = Math.min(1, b.charge + (.03 + .06 * rhythm) * (k < 1 ? .62 : 1));
     if (b.charge >= 1) this.grant(b);
   }
   grant(b) {
+    if (this.R.puppet) return;
     b.charge = 1; b.ready = KEYS[Math.floor(this.R.rand() * KEYS.length)];
     if (b.player != null) { const P = POWERS[b.ready]; this.say(b, `${P.icon} ${P.name} prêt !`, "green", 1.6); this.R.sound?.beep(880, .1, .15); setTimeout(() => this.R.sound?.beep(1175, .14, .15), 100); }
   }
@@ -50,12 +52,12 @@ export class Powers {
     const P = b.pow && POWERS[b.pow];
     return { v: P ? P.v : 1, th: P ? P.th : 1, auto: !!P?.auto, stun: b.stun > 0 };
   }
-  say(b, text, cls = "orange", dur = 1.3) { if (b.player == null) return; const v = this.R.views.find(v => v.boat === b); if (v) this.R.sub(v, text, cls, dur); }
+  say(b, text, cls = "orange", dur = 1.3) { if (b.player == null || this.R.puppet) return; const v = this.R.views.find(v => v.boat === b); if (v) this.R.sub(v, text, cls, dur); }
 
   // ---------- coup de pied (Espace) ----------
   tryHit(b) {
     const R = this.R;
-    if (b.hitCd > 0 || b.stun > 0 || R.state !== "racing" || b.finished) return false;
+    if (R.puppet || b.hitCd > 0 || b.stun > 0 || R.state !== "racing" || b.finished) return false;
     b.hitCd = 1.1; b.swing = 1;
     let tgt = null, bd = 3.2;
     for (const o of R.boats) { if (o === b || o.finished) continue; const d = Math.hypot(o.x - b.x, o.z - b.z); if (d < bd) { bd = d; tgt = o; } }
@@ -76,8 +78,9 @@ export class Powers {
     }
     return true;
   }
-  stunBoat(o, sec) { o.stun = Math.max(o.stun, sec); o.w += (this.R.rand() < .5 ? -1 : 1) * 4; o.vx *= .5; o.vz *= .5; o.bump = 1; }
+  stunBoat(o, sec) { if (this.R.puppet) return; o.stun = Math.max(o.stun, sec); o.w += (this.R.rand() < .5 ? -1 : 1) * 4; o.vx *= .5; o.vz *= .5; o.bump = 1; }
   knock(o, nx, nz, force, lift) {
+    if (this.R.puppet) return;
     const vn = o.vx * nx + o.vz * nz; if (vn < 0) { o.vx -= nx * vn; o.vz -= nz * vn; }
     o.vx += nx * force; o.vz += nz * force; o.w += (this.R.rand() - .5) * 6; o.bump = 1;
     if (lift) o.liftV = Math.max(o.liftV || 0, lift);
@@ -87,21 +90,25 @@ export class Powers {
   // ---------- super-pouvoirs (E) ----------
   use(b) {
     const R = this.R;
-    if (!b.ready || b.pow || R.state !== "racing" || b.finished) return false;
+    if (R.puppet || !b.ready || b.pow || R.state !== "racing" || b.finished) return false;
     const key = b.ready, P = POWERS[key];
     b.ready = null; b.charge = 0; b.pow = key; b.powT = P.dur;
     if (b.player != null) { this.say(b, `${P.icon} ${P.name} !`, "orange", 1.6); [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => R.sound?.beep(f, .12, .16), k * 70)); }
     else R.players.forEach(p => { if (Math.hypot(p.x - b.x, p.z - b.z) < 45) this.say(p, `${b.name} : ${P.icon} ${P.name} !`, "red", 1.4); });
     if (P.v > 1.5) { const s = Math.sin(b.a), c = Math.cos(b.a); b.vx += s * 7; b.vz += c * 7; b.boost = Math.max(b.boost || 0, .6); } // départ canon
+    this.fxStart(b, key);
+    return true;
+  }
+  // effets visibles d'un pouvoir (l'invité du Duo en ligne les rejoue sans toucher à la physique)
+  fxStart(b, key) {
     if (key === "tornade") this.spawnTornado(b);
     if (key === "orage") this.storm(b);
     if (key === "vague") this.spawnWave(b);
-    return true;
+    if (this.R.puppet && b.player != null) this.R.sound?.beep(784, .12, .14);
   }
   end(b) {
     const ud = b.mesh.userData;
-    if (b.pow === "mega") ud.blades?.forEach(x => x.scale.setScalar(1));
-    if (b.pow === "bras") ud.paddle?.scale.set(1, 1, 1);
+    for (const u of [ud, ud.crew2]) { if (!u) continue; u.blades?.forEach(x => x.scale.setScalar(1)); u.paddle?.scale.set(1, 1, 1); }
     if (b.pow === "vague") { const w = this.waves.get(b); if (w) { this.group.remove(w); w.geometry.dispose(); this.waves.delete(b); } }
     b.pow = null; b.powT = 0;
   }
@@ -119,10 +126,11 @@ export class Powers {
   storm(b) {
     const R = this.R;
     const victims = R.boats.filter(o => o !== b && !o.finished && o.progress > b.progress - 3);
+    // (invité : la foudre tombe chez lui aussi, l'hôte gère l'étourdissement)
     if (!victims.length) victims.push(...R.boats.filter(o => o !== b && !o.finished).sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z)).slice(0, 2));
     victims.forEach((o, k) => setTimeout(() => {
       if (!R.boats.includes(o) || R.dead) return;
-      this.bolt(o.x, o.y, o.z); this.stunBoat(o, 1.6); o.vx *= .3; o.vz *= .3;
+      this.bolt(o.x, o.y, o.z); this.stunBoat(o, 1.6); if (!R.puppet) { o.vx *= .3; o.vz *= .3; }
       this.say(o, "⚡ Foudroyé !", "red");
       for (let n = 0; n < 24; n++) R.spray.emit(o.x, o.y + .5, o.z, (R.rand() - .5) * 5, 1 + R.rand() * 3, (R.rand() - .5) * 5, .5);
     }, 120 + k * 160));
@@ -152,7 +160,7 @@ export class Powers {
   // ---------- IA ----------
   aiThink(b) {
     const R = this.R;
-    if (R.state !== "racing" || b.finished || b.stun > 0) return;
+    if (R.puppet || R.state !== "racing" || b.finished || b.stun > 0) return;
     if (b.ready) { b.aiPowT -= 1 / 60; if (b.aiPowT <= 0) { this.use(b); b.aiPowT = 1 + R.rand() * 3; } }
     if (b.hitCd <= 0 && R.rand() < .012) {
       const near = R.boats.some(o => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < 3);
@@ -169,18 +177,21 @@ export class Powers {
       if (b.stun > 0) { b.stun -= dt; }
       if (b.stars) { b.stars.visible = b.stun > 0; if (b.stun > 0) b.stars.rotation.y += dt * 8; }
       // l'IA charge sa jauge en pagayant
-      if (b.ai && !b.pow && !b.ready && R.state === "racing" && !R.demo) { b.charge += dt * .055 * (b.skill || 1); if (b.charge >= 1) this.grant(b); }
+      if (b.ai && !b.pow && !b.ready && R.state === "racing" && !R.demo && !R.puppet) { b.charge += dt * .055 * (b.skill || 1); if (b.charge >= 1) this.grant(b); }
       if (!b.pow) continue;
-      b.powT -= dt;
+      b.powT = R.puppet ? Math.max(0, b.powT - dt) : b.powT - dt;
       const ud = b.mesh.userData, k = Math.min(1, (POWERS[b.pow].dur - b.powT) * 4, b.powT * 4); // apparition / disparition en douceur
-      if (b.pow === "mega") ud.blades?.forEach(x => x.scale.setScalar(1 + 2.4 * k));
-      if (b.pow === "bras") ud.paddle?.scale.set(1 + 1.4 * k, 1, 1);
+      for (const u of [ud, ud.crew2]) {
+        if (!u) continue;
+        if (b.pow === "mega") u.blades?.forEach(x => x.scale.setScalar(1 + 2.4 * k));
+        if (b.pow === "bras") u.paddle?.scale.set(1 + 1.4 * k, 1, 1);
+      }
       if (b.pow === "mega" || b.pow === "bras" || b.pow === "vague") {
         // traînée d'écume et bateaux balayés sur le passage
         const s = Math.sin(b.a), c = Math.cos(b.a);
         if (R.rand() < .9) R.spray.emit(b.x - s * 1.8 + (R.rand() - .5), b.y + .2, b.z - c * 1.8, -s * 3 + (R.rand() - .5) * 2, 1.5 + R.rand() * 2, -c * 3 + (R.rand() - .5) * 2, .6);
         const reach = b.pow === "vague" ? 5 : b.pow === "mega" ? 2.6 : 3;
-        for (const o of R.boats) {
+        if (!R.puppet) for (const o of R.boats) {
           if (o === b || (o.sweptT || 0) > t) continue;
           const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz);
           if (d < reach) { o.sweptT = t + 1.2; this.knock(o, dx / (d || 1), dz / (d || 1), 5, b.pow === "vague" ? 3 : 2); if (b.pow === "vague") this.stunBoat(o, .6); this.say(o, b.pow === "vague" ? "🌊 Emporté par la vague !" : "💥 Balayé !", "red"); }
@@ -190,7 +201,7 @@ export class Powers {
         const w = this.waves.get(b);
         if (w) { const s = Math.sin(b.a), c = Math.cos(b.a); w.position.set(b.x - s * 2.6, b.y + .9 + Math.sin(t * 6) * .08, b.z - c * 2.6); w.rotation.y = b.a; w.scale.setScalar(Math.max(.05, k)); }
       }
-      if (b.powT <= 0) this.end(b);
+      if (b.powT <= 0 && !R.puppet) this.end(b); // chez l'invité, c'est l'hôte qui dit quand le pouvoir s'arrête
     }
     // tornades
     for (let i = this.tornados.length - 1; i >= 0; i--) {
@@ -205,7 +216,7 @@ export class Powers {
       for (let n = 0; n < 3; n++) { const a = R.rand() * TAU, rr = .6 + R.rand() * 2.5, hh = R.rand() * 8; R.spray.emit(p.x + Math.cos(a) * rr, p.h + hh, p.z + Math.sin(a) * rr, -Math.sin(a) * 6, 2, Math.cos(a) * 6, .4); }
       const fade = Math.min(1, T.t * 2); T.g.scale.set(fade, Math.max(.05, fade), fade);
       for (const b of R.boats) {
-        if (b === o || T.hit.has(b)) continue;
+        if (b === o || T.hit.has(b) || R.puppet) continue;
         if (Math.hypot(b.x - p.x, b.z - p.z) < 4.5) {
           T.hit.add(b); this.stunBoat(b, 1.3); b.vx *= .15; b.vz *= .15; b.w = 14; b.liftV = 6;
           this.say(b, "🌪️ Pris dans la tornade !", "red");

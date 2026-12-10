@@ -13,6 +13,7 @@ export const HULLS = {
   raft:     { name: "Raft", short: "Raft", desc: "Indestructible, rebondit sur tout.", vmax: 5.3, accel: 3.0, turn: 1.9, grip: 2.6, stab: 1.0, len: 3.4, wid: 1.6, seat: "sit", blade: "single", price: 3000 },
   bain:     { name: "Baignoire", short: "Baignoire", desc: "Personne ne sait pourquoi elle va si vite.", vmax: 6.8, accel: 3.8, turn: 2.4, grip: 3.0, stab: .8, len: 1.8, wid: .85, seat: "sit", blade: "double", price: 5000 },
   or:       { name: "Kayak d'or", short: "Kayak d'or", desc: "Le bateau des champions. Le meilleur partout.", vmax: 7.6, accel: 3.7, turn: 2.3, grip: 4.4, stab: .8, len: 4.0, wid: .6, seat: "sit", blade: "double", price: 10000, gold: true },
+  k2:       { name: "Kayak tandem K2", short: "Tandem K2", desc: "Deux pagayeurs : un à l'avant, un à l'arrière.", vmax: 6.15, accel: 3.0, turn: 1.45, grip: 4.4, stab: .85, len: 5.4, wid: .6, seat: "sit", blade: "double", price: 0, tandem: true },
 };
 // Version plus nerveuse : plus de vitesse, d'accélération et surtout de rotation.
 for (const h of Object.values(HULLS)) { h.vmax *= 1.25; h.accel *= 1.6; h.turn *= 1.5; }
@@ -70,10 +71,12 @@ export const PRESETS = [
 // ---------- modes ----------
 export const MODES = [
   { id: "draw", title: "Dessine & pagaie", text: "Trace une rivière sur le tableau et descends-la tout de suite.", tag: "Tableau", art: { preset: "serpent" } },
+  { id: "online", title: "Duo en ligne", text: "Un kayak tandem, deux PC : l'un pagaie à l'avant, l'autre à l'arrière.", tag: "En ligne", art: { preset: "gorges" } },
   { id: "duo", title: "À deux", text: "Écran partagé : duel ou à deux contre les rivaux. Clavier, manettes ou tactile.", tag: "2 joueurs", art: { preset: "stade" } },
+  { id: "manette", title: "Manette téléphone", text: "Scanne le QR code : ton téléphone devient la manette.", tag: "Nouveau", art: { preset: "lac" } },
+  { id: "daily", title: "Défi du jour", text: "Une nouvelle rivière par jour, ton fantôme à battre.", tag: "Quotidien", art: { daily: true } },
   { id: "volcan", title: "Rivière de lave", text: "Le biome volcan : lave en fusion, braises et ciel rouge.", tag: "Biome", art: { preset: "volcan" } },
   { id: "lagon", title: "Lagon tropical", text: "Le biome tropical : eau turquoise, sable et palmiers.", tag: "Biome", art: { preset: "lagon" } },
-  { id: "daily", title: "Défi du jour", text: "Une nouvelle rivière par jour, ton fantôme à battre.", tag: "Quotidien", art: { daily: true } },
   { id: "descente", title: "Descente", text: "De A à B, toujours plus vite, contre cinq rivaux.", art: { preset: "gorges" } },
   { id: "sprint", title: "Sprint 200 m", text: "Ligne droite, eau plate, cinq couloirs. Pure puissance.", art: { sprint: true } },
   { id: "cross", title: "Kayak-cross", text: "Quatre bateaux, départ groupé, contacts autorisés.", art: { preset: "glacier" } },

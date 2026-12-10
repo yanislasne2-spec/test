@@ -1,8 +1,8 @@
 // Vie du parcours : bêtes, geysers, bombes volcaniques et veines de courant (boost).
 // Chaque biome a ses habitants : grenouilles et poissons en forêt, crocodiles et dauphins
 // sous les tropiques, geysers de lave et bombes volcaniques sur la rivière de lave.
-import { THREE } from "./world.js?v=9";
-import { pointAtS, rng } from "./course.js?v=9";
+import { THREE } from "./world.js?v=10";
+import { pointAtS, rng } from "./course.js?v=10";
 
 const TAU = Math.PI * 2;
 const lam = c => new THREE.MeshLambertMaterial({ color: c });
@@ -160,12 +160,19 @@ export class Fauna {
     return null;
   }
 
+  // une bombe volcanique part (appelé aussi chez l'invité du Duo en ligne, sur ordre de l'hôte)
+  dropBomb({ i, x, z, h, sx, sz }) {
+    const bomb = this.bombs[i]; if (!bomb) return;
+    Object.assign(bomb, { t: 0, x, z, h, sx, sz });
+    bomb.ring.position.set(x, h + .07, z); bomb.ring.visible = true; bomb.ball.visible = true;
+  }
   focus() { const R = this.R; return R.players.length ? R.players : [R.boats.slice().sort((a, b) => b.progress - a.progress)[0]]; }
-  say(b, text, cls = "orange") { if (b.player == null) return; const v = this.R.views.find(v => v.boat === b); if (v) this.R.sub(v, text, cls, 1.3); }
+  say(b, text, cls = "orange") { if (b.player == null || this.R.puppet) return; const v = this.R.views.find(v => v.boat === b); if (v) this.R.sub(v, text, cls, 1.3); }
   near(x, z, d) { return this.R.boats.some(b => Math.abs(b.x - x) < d && Math.abs(b.z - z) < d); }
   splash(x, y, z, n, sp = 2, up = 2.5, life = .8) { const R = this.R; for (let k = 0; k < n; k++) R.spray.emit(x + (R.rand() - .5) * .6, y, z + (R.rand() - .5) * .6, (R.rand() - .5) * sp, up * (.6 + R.rand() * .8), (R.rand() - .5) * sp, life); }
   // repousse un bateau (vitesse + petit saut + secousse)
   knock(b, nx, nz, force, lift = 0) {
+    if (this.R.puppet) { b.bump = 1; return; } // Duo en ligne : chez l'invité, c'est l'hôte qui fait la physique
     const vn = b.vx * nx + b.vz * nz; if (vn < 0) { b.vx -= nx * vn * 1.3; b.vz -= nz * vn * 1.3; }
     b.vx += nx * force; b.vz += nz * force; b.w += (this.R.rand() - .5) * 3; b.bump = 1;
     if (lift) b.liftV = Math.max(b.liftV || 0, lift);
@@ -173,12 +180,13 @@ export class Fauna {
   }
 
   update(dt) {
-    const R = this.R, t = this.t += dt, racing = R.state === "racing" || R.demo;
+    // (invité du Duo en ligne : la faune s'anime, mais les chocs et les bombes viennent de l'hôte)
+    const R = this.R, t = this.t += dt, racing = (R.state === "racing" || R.demo) && !R.puppet;
     const boats = R.boats;
 
     // petits sauts des bateaux (geyser, bombe) et boost
     for (const b of boats) {
-      if (b.liftV || b.lift) { b.lift = (b.lift || 0) + (b.liftV || 0) * dt; b.liftV = (b.liftV || 0) - 14 * dt; if (b.lift <= 0) { if ((b.liftV || 0) < -2) this.splash(b.x, b.y + .1, b.z, 14, 3, 2); b.lift = 0; b.liftV = 0; } }
+      if (!R.puppet && (b.liftV || b.lift)) { b.lift = (b.lift || 0) + (b.liftV || 0) * dt; b.liftV = (b.liftV || 0) - 14 * dt; if (b.lift <= 0) { if ((b.liftV || 0) < -2) this.splash(b.x, b.y + .1, b.z, 14, 3, 2); b.lift = 0; b.liftV = 0; } }
       if (b.boost > 0) {
         b.boost -= dt;
         const near = R.views.some(v => Math.abs(v.cam.position.x - b.x) + Math.abs(v.cam.position.z - b.z) < 60);
@@ -306,8 +314,8 @@ export class Fauna {
           const spd = Math.max(2, Math.hypot(who.vx, who.vz)), s = who.loc.s + spd * 1.7 + (R.rand() - .3) * 6;
           if (this.C.closed || (s > this.s0 && s < this.s1)) {
             const p0 = pointAtS(this.C, s), p = pointAtS(this.C, s, (R.rand() * 2 - 1) * Math.max(0, p0.w - 1.5));
-            Object.assign(bomb, { t: 0, x: p.x, z: p.z, h: p.h, sx: p.x + (R.rand() - .5) * 60, sz: p.z + (R.rand() - .5) * 60 });
-            bomb.ring.position.set(p.x, p.h + .07, p.z); bomb.ring.visible = true; bomb.ball.visible = true;
+            const m = { i: this.bombs.indexOf(bomb), x: +p.x.toFixed(2), z: +p.z.toFixed(2), h: +p.h.toFixed(2), sx: +(p.x + (R.rand() - .5) * 60).toFixed(1), sz: +(p.z + (R.rand() - .5) * 60).toFixed(1) };
+            this.dropBomb(m); R.netFx?.({ k: "bomb", ...m });
           }
         }
       }

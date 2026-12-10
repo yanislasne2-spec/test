@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&family=Saira+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -41,6 +41,7 @@
     <a href="#boutique" data-nav="boutique">Boutique</a>
   </nav>
   <div class="topright">
+    <button class="padbtn" id="pad-btn" title="Manette téléphone : scanne le QR code" aria-label="Manette téléphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Manette</span><i></i></button>
     <button class="coins" id="coins-btn" title="Tes gouttes : gagne-les en course"><i class="drop"></i><b id="coins">0</b></button>
     <button class="burger" id="burger" aria-label="Menu">☰</button>
   </div>
@@ -49,7 +50,7 @@
 <aside class="drawer" id="drawer" hidden>
   <button class="drawer-x" id="drawer-x" aria-label="Fermer">×</button>
   <h4>Pagayer</h4>
-  <a href="#modes">Tous les modes</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duo">Jouer à deux</a>
+  <a href="#modes">Tous les modes</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duo">Jouer à deux (même écran)</a><a href="#" data-launch="online">Duo en ligne (deux PC)</a><a href="#" data-launch="manette">Manette téléphone</a>
   <h4>Rivières</h4>
   <a href="#rivieres">Rivières célèbres</a><a href="#rivieres" data-tab="miennes">Mes rivières</a>
   <h4>Toi</h4>
@@ -132,6 +133,8 @@
 
     <div class="section-head"><h2>Nouveautés</h2></div>
     <div class="news">
+      <article class="card news-item"><p class="eyebrow">Nouveau</p><h3>Ton téléphone = la manette</h3><p class="muted">Scanne le QR code : ton téléphone devient une manette avec toutes les touches, et la course s'affiche sur ton écran.</p><button class="btn small" data-launch="manette">Connecter</button></article>
+      <article class="card news-item"><p class="eyebrow">Nouveau mode</p><h3>Duo en ligne</h3><p class="muted">Un kayak tandem, deux PC : l'un pagaie à l'avant, l'autre à l'arrière. Synchronisez vos coups de pagaie pour filer.</p><button class="btn small" data-launch="online">Jouer en duo</button></article>
       <article class="card news-item"><p class="eyebrow">Nouveaux biomes</p><h3>Lave et tropiques</h3><p class="muted">Descends une coulée de lave au pied du volcan, ou file sur l'eau turquoise d'un lagon bordé de palmiers.</p><button class="btn small" data-launch="volcan">Le volcan</button> <button class="btn small ghost" data-launch="lagon">Le lagon</button></article>
       <article class="card news-item"><p class="eyebrow">Atelier</p><h3>Peins ton kayak</h3><p class="muted">Coque, pont, bande, gilet, casque et pagaie : chaque couleur se règle, puis ton bateau part en course.</p><a class="btn small" href="#atelier">Ouvrir l'atelier</a></article>
       <article class="card news-item"><p class="eyebrow">Mise à jour</p><h3>Plus nerveux</h3><p class="muted">Des kayaks plus rapides qui tournent deux fois plus vite, un courant plus fort et une caméra qui suit le mouvement.</p><a class="btn small" href="#aide">Comment jouer</a></article>
@@ -144,7 +147,7 @@
         <div><h3>Tableau à dessin</h3><p>Une boucle pour un stade d'eau vive, ou un tracé de A à B pour une vraie descente. Règle la largeur, la force du courant et la quantité de rapides.</p></div>
         <div><h3>Bateaux et atelier</h3><p>Quatre bateaux sont offerts dès le départ : kayak de slalom, kayak de descente, canoë C1 et sit-on-top. Les autres se débloquent avec les gouttes gagnées en course.</p></div>
         <div><h3>Chronos et fantômes</h3><p>Chaque rivière garde ses meilleurs temps, et ton meilleur passage revient en fantôme pour que tu le battes.</p></div>
-        <div><h3>À deux sur le même écran</h3><p>Le duel coupe l'écran en deux : Q / D contre ← / →, ou deux manettes.</p></div>
+        <div><h3>À deux, sur un écran ou deux</h3><p>Le duel coupe l'écran en deux : Q / D contre ← / →, deux manettes ou deux téléphones. Le Duo en ligne vous met dans le même kayak tandem, chacun sur son PC.</p></div>
       </div>
     </section>
 
@@ -154,10 +157,12 @@
       <details><summary>Comment je crée ma propre rivière ?</summary><p>Ouvre le tableau à dessin et trace le parcours au doigt ou à la souris. Choisis « Boucle » pour un circuit fermé ou « A → B » pour une descente. Les curseurs règlent la largeur, le courant et les rapides. Appuie sur « Pagayer » et c'est parti.</p></details>
       <details><summary>Comment on pagaie ?</summary><p>Comme pour de vrai : Q donne un coup de pagaie à gauche, D un coup à droite. Alterne Q / D en rythme pour aller tout droit et vite. Un coup à gauche fait tourner vers la droite, et inversement ; garde un côté appuyé pour virer fort. Z pagaie toute seule si tu débutes, S fait un rétro (frein), Maj lance un sprint, Espace donne un coup de pied à un rival proche. Manette : LB / RB (ou les gâchettes) pour chaque côté. Sur téléphone, un gros bouton par pouce.</p></details>
       <details><summary>Je peux jouer à deux ?</summary><p>Oui, avec « Jouer à deux » : l'écran se coupe en deux. En duel, ou à deux contre quatre rivaux. Le joueur 1 pagaie avec Q / D (Z auto, S rétro, Maj gauche sprint, Espace coup de pied, E super-pouvoir), le joueur 2 avec ← / → (↑ auto, ↓ rétro, Maj droite sprint, Entrée coup de pied, Ctrl droit super-pouvoir). Deux manettes marchent aussi, et sur tablette chaque joueur a ses boutons de son côté de l'écran.</p></details>
+      <details><summary>Je peux jouer avec mon téléphone comme manette ?</summary><p>Oui. Clique sur le bouton « Manette » en haut de l'écran (ou dans la pause) : un QR code s'affiche. Scanne-le avec l'appareil photo du téléphone et touche le lien. Le téléphone devient une manette avec toutes les touches (gauche, droite, auto, rétro, sprint, coup de pied, super-pouvoir, vue, pause), et la course s'affiche sur ton écran. Avec deux téléphones, vous jouez à deux en écran partagé. Le téléphone et l'écran doivent avoir Internet.</p></details>
+      <details><summary>Comment marche le Duo en ligne ?</summary><p>Le Duo en ligne se joue sur deux PC, dans le même kayak tandem. L'un crée la partie et envoie le code (ou le lien) à son pote, qui clique sur « Rejoindre ». L'hôte choisit qui est à l'avant et à l'arrière, puis la rivière. Chacun pagaie avec Q / D sur son PC : quand vos coups tombent du même côté au même moment, la jauge « Synchro » monte et le kayak accélère. L'arrière tourne un peu plus le bateau, l'avant donne le rythme.</p></details>
       <details><summary>C'est quoi les biomes ?</summary><p>Chaque rivière se joue dans un décor : forêt alpine, volcan (la rivière est de la lave !) ou lagon tropical. Choisis-le sur le tableau à dessin.</p></details>
       <details><summary>Ça marche sur téléphone ?</summary><p>Oui, sur Android et iPhone, dans le navigateur, avec des commandes tactiles. Tiens le téléphone à l'horizontale. Tu peux l'ajouter à l'écran d'accueil pour jouer en plein écran.</p></details>
       <details><summary>Mes temps sont-ils sauvegardés ?</summary><p>Oui, sur cet appareil : chaque rivière garde son top 10, ton fantôme et tes rivières enregistrées. Pour partager une rivière, utilise le bouton « Partager » du tableau : le lien contient tout le tracé.</p></details>
-      <details><summary>Les rivaux du classement sont de vrais joueurs ?</summary><p>Non : les rivaux sont des kayakistes simulés par le jeu. Le seul vrai joueur du classement, c'est toi (et ton ami en duel).</p></details>
+      <details><summary>Les rivaux du classement sont de vrais joueurs ?</summary><p>Non : les rivaux sont des kayakistes simulés par le jeu. Les seuls vrais joueurs du classement, c'est toi et ton ami en duel ou en Duo en ligne.</p></details>
     </section>
   </div>
 
@@ -310,6 +315,10 @@
         <tr><td>Changer de vue (poursuite, large, ras de l'eau, POV)</td><td>C</td><td>Select</td><td>Bouton 🎥</td></tr>
       </table>
       <p><b>Comme un vrai kayak</b> : un coup à gauche pousse l'avant du bateau vers la droite, un coup à droite vers la gauche. Alterne Q / D en rythme pour filer tout droit : plus le rythme est régulier, plus tu vas vite (jauge « Rythme »). Pour virer, enchaîne les coups du même côté, ou garde la touche appuyée pour un coup de pagaie circulaire qui fait pivoter fort. Avec S enfoncé, le coup devient un rétro : il freine et tourne dans l'autre sens.</p>
+      <h3>Manette téléphone</h3>
+      <p>Bouton <b>Manette</b> en haut de l'écran (ou dans la pause) : scanne le QR code avec ton téléphone, il devient une manette avec toutes les touches. Deux téléphones = deux joueurs en écran partagé. Le téléphone vibre quand tu prends un coup ou que ton super-pouvoir est prêt.</p>
+      <h3>Duo en ligne : un tandem, deux PC</h3>
+      <p>Le Duo en ligne vous met à deux dans le même kayak K2 : <b>l'un pagaie à l'avant, l'autre à l'arrière</b>, chacun sur son PC avec ses touches. Créez la partie, envoyez le code à votre pote, choisissez vos places et la rivière. Plantez vos pales <b>du même côté au même moment</b> : la jauge <b>Synchro</b> monte et le bateau va plus vite. L'arrière tourne un peu plus le bateau, l'avant donne le rythme. Coup de pied et super-pouvoir marchent pour les deux.</p>
       <h3>4. Bagarre et super-pouvoirs</h3>
       <p>Les bateaux se rentrent dedans pour de vrai. Colle-toi à un rival et appuie sur <b>Espace</b> : un coup de pied l'<b>étourdit</b> une seconde (il ne peut plus pagayer) ou le <b>dégage</b> sur le côté. Attention, les rivaux savent faire pareil.</p>
       <p>Pagaie en rythme (Q / D bien alternés) pour remplir la jauge <b>Super</b>. Pleine, elle te donne un pouvoir au hasard, à lancer avec <b>E</b> :</p>
@@ -359,7 +368,9 @@
   <button class="pausebtn cambtn" id="cam-btn" aria-label="Changer de vue (C)" title="Changer de vue (C)">🎥</button>
   <div class="overlay" id="pause" hidden>
     <div class="panel"><h2>Pause</h2>
+      <p class="muted small" id="pause-note" hidden>Duo en ligne : la course est aussi en pause chez ton coéquipier.</p>
       <button class="btn full" id="p-resume">Reprendre</button>
+      <button class="btn ghost full" id="p-pad">📱 Manette téléphone</button>
       <button class="btn ghost full" id="p-restart">Recommencer</button>
       <button class="btn ghost full" id="p-edit">Modifier la rivière</button>
       <button class="btn ghost full" id="p-quit">Quitter</button>
@@ -371,6 +382,6 @@
 <div class="overlay modal" id="modal" hidden><div class="panel" id="modal-panel"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/app.js?v=9"></script>
+<script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
