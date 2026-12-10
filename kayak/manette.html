@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Manette · KAYAK'EAU'BéMé</title>
+<meta name="description" content="Ton téléphone devient la manette de KAYAK'EAU'BéMé : la course s'affiche sur ton écran.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c1552">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700;800&family=Saira+Condensed:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="manette.css?v=10">
+</head>
+<body data-screen="connect">
+
+<header class="bar">
+  <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 27c6-3 22-3 28 0-6 4-22 4-28 0z" fill="#FF7A1A"/><path d="M8 9l24 22" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="8.5" cy="9.5" rx="2.6" ry="5" transform="rotate(-48 8.5 9.5)" fill="#2BD4C4"/><ellipse cx="31.5" cy="30.5" rx="2.6" ry="5" transform="rotate(-48 31.5 30.5)" fill="#2BD4C4"/></svg><span>KAYAK<em>'EAU'</em>BéMé</span></div>
+  <span class="badge" id="badge"><i></i><b>Manette</b></span>
+  <button class="mini only-pad" data-a="cam" aria-label="Changer de vue">🎥</button>
+  <button class="mini only-pad" data-a="pause" aria-label="Pause">❚❚</button>
+</header>
+
+<!-- connexion -->
+<section class="scr scr-connect">
+  <div class="card">
+    <div class="spin" id="c-spin"><i></i></div>
+    <h1 id="c-title">Connexion…</h1>
+    <p id="c-msg">On rejoint ton écran.</p>
+    <div class="row" id="c-actions" hidden><button class="btn" id="c-retry">Réessayer</button><button class="btn ghost" id="c-change">Autre code</button></div>
+  </div>
+</section>
+
+<!-- saisie du code -->
+<section class="scr scr-code">
+  <form class="card" id="code-form">
+    <p class="eyebrow">Manette téléphone</p>
+    <h1>Entre le code</h1>
+    <p>Sur ton écran, clique sur « Manette » : le code s'affiche sous le QR code.</p>
+    <input id="code-in" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code de l'écran">
+    <button class="btn" type="submit">Connecter</button>
+  </form>
+</section>
+
+<!-- l'écran n'est pas en course -->
+<section class="scr scr-menu">
+  <div class="card">
+    <p class="eyebrow">Connecté</p>
+    <h1>Prêt à pagayer</h1>
+    <p>La course s'affiche sur ton écran, ton téléphone sert de manette.</p>
+    <div class="menu">
+      <button class="btn big" data-a="quick">Course rapide</button>
+      <button class="btn ghost" data-a="daily">Défi du jour</button>
+      <button class="btn duo" data-a="duel" id="m-duel" hidden>Duel à deux téléphones</button>
+    </div>
+    <p class="hint" id="m-hint">Tu peux aussi lancer une course depuis l'écran.</p>
+  </div>
+</section>
+
+<!-- résultats -->
+<section class="scr scr-res">
+  <div class="card">
+    <p class="eyebrow">Arrivée</p>
+    <h1 id="r-title">Course terminée</h1>
+    <p>Regarde ton classement sur l'écran.</p>
+    <div class="menu">
+      <button class="btn big" data-a="again" id="r-again">Rejouer</button>
+      <button class="btn ghost" data-a="quit" id="r-quit">Accueil</button>
+    </div>
+  </div>
+</section>
+
+<!-- la manette -->
+<main class="scr scr-pad pad">
+  <button class="paddle left" data-k="sl"><span>◀</span><small>Gauche</small></button>
+  <div class="mid">
+    <div class="stats">
+      <div class="st"><span>Place</span><b id="s-pl">–</b></div>
+      <div class="st spd"><span>km/h</span><b id="s-kmh">0</b></div>
+    </div>
+    <div class="gauge rhythm"><i id="s-rh"></i><span>Rythme</span></div>
+    <div class="gauge sync" id="s-sync" hidden><i></i><span>Synchro</span></div>
+    <button class="super" data-k="pow" id="b-pow"><i id="s-ch"></i><span id="s-pow">Super : pagaie en rythme</span></button>
+    <div class="keys">
+      <button data-k="fwd">Auto</button>
+      <button data-k="back">Rétro</button>
+      <button data-k="sprint">Sprint</button>
+      <button data-k="hit" class="kick">Pied</button>
+    </div>
+  </div>
+  <button class="paddle right" data-k="sr"><span>▶</span><small>Droite</small></button>
+  <div class="big-msg" id="s-msg"></div>
+  <div class="paused" id="paused" hidden>
+    <div class="card">
+      <h1>Pause</h1>
+      <button class="btn big" data-a="resume">Reprendre</button>
+      <button class="btn ghost" data-a="restart" id="p-restart">Recommencer</button>
+      <button class="btn ghost" data-a="quit">Quitter la course</button>
+    </div>
+  </div>
+</main>
+
+<script type="module" src="js/manette.js?v=10"></script>
+</body>
+</html>

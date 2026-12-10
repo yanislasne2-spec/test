@@ -1,8 +1,9 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=9";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=9";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=9";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=9";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=10";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=10";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=10";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=10";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=10";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -13,8 +14,10 @@ let toastT;
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
 function coins() { $("coins").textContent = state().coins.toLocaleString("fr-FR"); }
 document.addEventListener("coins", coins);
-function modal(html) { $("modal-panel").innerHTML = html; $("modal").hidden = false; }
-$("modal").addEventListener("click", e => { if (e.target.id === "modal" || e.target.closest("[data-close]")) $("modal").hidden = true; });
+// lock : le fond ne ferme pas la fenêtre (salon du Duo en ligne)
+function modal(html, lock) { $("modal-panel").className = "panel"; $("modal-panel").innerHTML = html; $("modal").hidden = false; $("modal").dataset.lock = lock ? "1" : ""; }
+function closeModal() { $("modal").hidden = true; $("modal").dataset.lock = ""; }
+$("modal").addEventListener("click", e => { if ((e.target.id === "modal" && !$("modal").dataset.lock) || e.target.closest("[data-close]")) closeModal(); });
 
 const app = { toast, startRace, modal, pickDuo: d => pickDuo(d) };
 
@@ -22,6 +25,8 @@ const app = { toast, startRace, modal, pickDuo: d => pickDuo(d) };
 const SCREENS = ["accueil", "modes", "tableau", "atelier", "garage", "boutique", "rivieres", "stats", "aide"];
 let current = null, heroRace = null, viewer = null;
 function route() {
+  const invite = location.hash.match(/^#duo=([A-Za-z0-9]+)/); // lien d'invitation au Duo en ligne
+  if (invite) { history.replaceState(null, "", location.pathname + location.search + "#accueil"); if (!race) setTimeout(() => showOnline(cleanCode(invite[1])), 0); }
   const [name, query] = location.hash.slice(1).split("?");
   const scr = SCREENS.includes(name) ? name : "accueil";
   if (race) return; // une course est en cours : on ignore
@@ -127,6 +132,8 @@ function launchMode(id) {
   if (id === "duel" || id === "duo") return pickDuo();
   if (id === "volcan") return startRace({ def: presetById("volcan"), mode: "race", from: "accueil" });
   if (id === "lagon") return startRace({ def: presetById("lagon"), mode: "race", from: "accueil" });
+  if (id === "online") return showOnline();
+  if (id === "manette") return showPadQR();
 }
 function pickDuo(fromDef) {
   const S = state();
@@ -168,15 +175,18 @@ function startRace(opts) {
   const coarse = matchMedia("(pointer:coarse)").matches;
   $("touch").hidden = !coarse; $("race").classList.toggle("touchmode", coarse);
   $("touch").classList.toggle("duo", opts.mode === "duel");
+  $("p-restart").hidden = $("p-edit").hidden = opts.mode === "tandem"; // en duo en ligne, on relance depuis l'écran des résultats
+  $("pause-note").hidden = opts.mode !== "tandem"; $("p-quit").textContent = opts.mode === "tandem" ? "Quitter le duo" : "Quitter";
   checkRotate();
   try {
     race = new Race($("race-canvas"), $("hud"), {
       def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
-      onPause: pause, onResume: resume, onError: raceFailed, onCam: m => { S.settings.cam = m; save(); },
-      onFinish: res => showResults(res, opts, key, boat),
+      role: opts.role, net: opts.net, seat: opts.seat, crew2: opts.crew2, crew: opts.crew,
+      onPause: () => pause(), onResume: () => resume(), onError: raceFailed, onCam: m => { S.settings.cam = m; save(); },
+      onFinish: res => { if (opts.role === "host") duo?.link.send({ t: "end", res: { ...res, ghost: null } }); showResults(res, opts, key, boat); },
     });
   } catch (e) { raceFailed(e); return; }
-  race.key = key;
+  race.key = key; opts.key = key; opts.boatUsed = boat;
   window.pagaieRace = race; // pratique pour déboguer depuis la console
 }
 // plutôt qu'un écran noir : on explique et on propose de recharger
@@ -197,14 +207,16 @@ function stopRace() {
   document.body.classList.remove("racing");
   $("race").hidden = true; $("rotate").hidden = true;
 }
-function pause() { if (!race || race.done) return; race.pause(); $("pause").hidden = false; }
-function resume() { if (!race) return; $("pause").hidden = true; race.resume(); }
+// (remote : la pause vient du coéquipier du Duo en ligne, on ne la renvoie pas)
+function pause(remote) { if (!race || race.done || race.paused) return; race.pause(); $("pause").hidden = false; if (race.tandem && !remote) duo?.link.send({ t: "pause", on: 1 }); }
+function resume(remote) { if (!race || !race.paused) return; $("pause").hidden = true; race.resume(); if (race.tandem && !remote) duo?.link.send({ t: "pause", on: 0 }); }
 $("pause-btn").onclick = () => race?.paused ? resume() : pause();
 $("cam-btn").onclick = e => { e.currentTarget.blur(); race?.views.forEach(v => race.cycleCam(v)); };
-$("p-resume").onclick = resume;
+$("p-resume").onclick = () => resume();
+$("p-pad").onclick = () => showPadQR();
 $("p-restart").onclick = () => { const o = lastRace; stopRace(); startRace(o); };
 $("p-edit").onclick = () => { const o = lastRace; stopRace(); if (o.def.sprint) { location.hash = "#modes"; route(); return; } showBoardFrom(o.def); };
-$("p-quit").onclick = () => { const from = lastRace?.from || "accueil"; stopRace(); if (location.hash.slice(1).split("?")[0] === from) { current = null; route(); } else location.hash = "#" + from; };
+$("p-quit").onclick = () => { const from = lastRace?.from || "accueil"; if (race?.tandem) duoQuit(); stopRace(); if (location.hash.slice(1).split("?")[0] === from) { current = null; route(); } else location.hash = "#" + from; };
 function showBoardFrom(def) { const d = JSON.parse(JSON.stringify(def)); delete d.daily; delete d.preset; state().draft = d; save(); if (location.hash.startsWith("#tableau")) { current = null; route(); } else location.hash = "#tableau"; }
 
 // tactile
@@ -254,21 +266,238 @@ function showResults(res, opts, key, boat) {
   const st = S.stats; st.races++; st.meters += Math.round(me?.meters || 0); st.seconds += Math.round(me?.time || 0); st.gates += res.gates;
   if (!solo && opts.mode !== "duel") { if (me.place === 1) st.wins++; if (me.place <= 3) st.podiums++; }
   save();
+  const tandem = opts.mode === "tandem", host = opts.role === "host";
+  if (tandem) html = html.replace(`<p class="eyebrow">${esc(opts.def.name)}</p>`, `<p class="eyebrow">Duo en ligne · ${esc(opts.def.name)}</p><p class="duo-crew">🛶 ${esc((opts.crew || []).join(" & "))}</p>`);
   html += `<div class="earn"><i class="drop"></i> +${earned} gouttes</div>
-    <div class="row"><button class="btn" id="r-again">Rejouer</button>${opts.def.sprint ? "" : `<button class="btn ghost" id="r-edit">Modifier la rivière</button>`}<button class="btn ghost" id="r-quit">Accueil</button></div>`;
+    ${tandem ? `<div class="row"><button class="btn" id="r-again">Rejouer</button>${host ? `<button class="btn ghost" id="r-lobby">Changer de rivière</button>` : ""}<button class="btn ghost" id="r-quit">Quitter le duo</button></div>`
+    : `<div class="row"><button class="btn" id="r-again">Rejouer</button>${opts.def.sprint ? "" : `<button class="btn ghost" id="r-edit">Modifier la rivière</button>`}<button class="btn ghost" id="r-quit">Accueil</button></div>`}`;
   const win = opts.mode === "duel" || (solo ? bestTime(key) === me.total : me.place === 1);
   $("results-panel").className = "panel wide results" + (win ? " win" : "");
   $("results-panel").innerHTML = html; $("results").hidden = false;
+  if (tandem) {
+    $("r-again").onclick = e => { if (!duo) return goHome(); if (host) duoStart(); else { duo.link.send({ t: "again" }); e.currentTarget.disabled = true; e.currentTarget.textContent = "Demande envoyée…"; } };
+    $("r-lobby") && ($("r-lobby").onclick = () => { duo?.link.send({ t: "lobby-back" }); stopRace(); duoLobby(); });
+    $("r-quit").onclick = () => { duoQuit(); goHome(); };
+    return;
+  }
   $("r-again").onclick = () => { stopRace(); startRace(opts); };
   $("r-edit") && ($("r-edit").onclick = () => { stopRace(); showBoardFrom(opts.def); });
-  $("r-quit").onclick = () => { stopRace(); if (location.hash === "#accueil" || location.hash === "") { current = null; route(); } else location.hash = "#accueil"; };
+  $("r-quit").onclick = () => goHome();
 }
+function goHome() { stopRace(); if (location.hash === "#accueil" || location.hash === "") { current = null; route(); } else location.hash = "#accueil"; }
 function dailyTable(def, myT) {
   const rv = dailyRivals(buildCourse(def), def);
   const all = [...rv, { n: "Toi", t: myT, me: true }].sort((a, b) => a.t - b.t);
   const myIdx = all.findIndex(e => e.me);
   const shown = all.slice(0, 6); if (myIdx >= 6) shown.push(all[myIdx]);
   return `<table class="restable">${shown.map(e => `<tr class="${e.me ? "me" : ""}"><td>${all.indexOf(e) + 1}</td><td>${esc(e.n)}</td><td>${fmt(e.t)}</td></tr>`).join("")}</table>`;
+}
+
+// ---------- manette téléphone : le téléphone scanne un QR code et devient la manette ----------
+let hub = null, padIv = 0, padSlots = new Set();
+const padHub = () => hub ||= new PadHub({ onChange: padChanged, onAction: padAction });
+function padChanged() {
+  const now = new Set(hub.conns.map(e => e.slot));
+  for (const s of now) if (!padSlots.has(s)) toast(`📱 Manette du joueur ${s + 1} connectée !`);
+  for (const s of padSlots) if (!now.has(s)) toast(`📱 Manette du joueur ${s + 1} déconnectée`);
+  padSlots = now;
+  const b = $("pad-btn"); b.classList.toggle("on", now.size > 0); b.dataset.n = now.size || "";
+  renderPadList();
+  clearInterval(padIv); padIv = now.size ? setInterval(padStatus, 150) : 0;
+  padStatus();
+}
+function renderPadList() {
+  const el = $("qr-players"); if (!el) return;
+  const on = new Set(hub?.conns.map(e => e.slot) || []);
+  el.innerHTML = [0, 1].map(s => `<div class="qp p${s} ${on.has(s) ? "on" : ""}"><i></i><span>Joueur ${s + 1}</span><b>${on.has(s) ? "Connecté" : s ? "2e téléphone : duel" : "En attente…"}</b></div>`).join("");
+  const h = $("qr-title"); if (h) h.textContent = on.size ? "Manette connectée !" : "Scanne-moi";
+}
+// ce que le téléphone affiche : menu, manette, pause ou résultats
+function padState(slot) {
+  if (!race) return { s: "menu", n: hub?.count || 0 };
+  if (!$("results").hidden) return { s: "res", tandem: race.tandem, host: race.role !== "guest" };
+  const st = race.status(slot) || { s: "racing" };
+  return { ...st, p: race.paused ? 1 : 0, tandem: race.tandem ? 1 : 0, duel: race.mode === "duel" ? 1 : 0 };
+}
+function padStatus() { if (hub) for (const e of hub.conns) hub.send(e.slot, { t: "st", ...padState(e.slot) }); }
+function padAction(a, slot) {
+  const res = race && !$("results").hidden, rnd = () => presetById(PRESETS[Math.floor(Math.random() * PRESETS.length)].id);
+  if (a === "pause") race?.paused ? resume() : pause();
+  else if (a === "resume") resume();
+  else if (a === "cam") race?.views.forEach(v => { if (race.views.length === 1 || v.boat.player === slot) race.cycleCam(v); });
+  else if (a === "restart") { if (race && !race.tandem && !res) $("p-restart").click(); }
+  else if (a === "quit") { if (res) $("r-quit")?.click(); else if (race) $("p-quit").click(); }
+  else if (a === "again") { if (res) $("r-again")?.click(); }
+  else if (race) return;
+  else if (a === "quick") { closeModal(); startRace({ def: rnd(), mode: "race", from: "accueil" }); }
+  else if (a === "daily") { closeModal(); launchMode("daily"); }
+  else if (a === "duel") { closeModal(); const S = state(), b1 = selectedBoat(), b2 = S.boats.find(b => b.id !== S.sel) || b1; startRace({ def: rnd(), mode: "duel", withAI: true, boat: b1, boat2: b2, from: "accueil" }); }
+  padStatus();
+}
+async function showPadQR() {
+  modal(`<p class="eyebrow">Manette téléphone</p><h2 id="qr-title">Scanne-moi</h2>
+    <div class="qr-wrap">
+      <div class="qr-card"><canvas id="qr-cv" width="8" height="8"></canvas><span class="qr-wait" id="qr-wait"><i></i>Connexion…</span></div>
+      <div class="qr-side">
+        <ol class="qr-steps"><li>Ouvre l'appareil photo de ton téléphone</li><li>Vise le QR code et touche le lien</li><li>Ton téléphone devient la manette, la course s'affiche ici</li></ol>
+        <div class="qr-code"><span>Code</span><b id="qr-code">····</b></div>
+        <p class="qr-url" id="qr-url"></p>
+        <div class="qr-players" id="qr-players"></div>
+      </div>
+    </div>
+    <p class="muted small">Pagaie gauche / droite, auto, rétro, sprint, coup de pied, super-pouvoir, vue et pause : toutes les touches sont sur le téléphone. Deux téléphones = deux joueurs en écran partagé.</p>
+    <div class="row"><button class="btn" data-close>${race ? "Retour à la course" : "C'est bon"}</button>${race ? "" : `<button class="btn ghost" id="qr-play">Course rapide</button>`}</div>`);
+  $("modal-panel").classList.add("wide");
+  renderPadList();
+  $("qr-play") && ($("qr-play").onclick = () => padAction("quick"));
+  try {
+    const h = padHub(); await h.start();
+    if (!$("qr-cv")) return; // fenêtre fermée entre-temps
+    const url = h.url();
+    $("qr-code").textContent = h.code; $("qr-url").textContent = url.replace(/^https?:\/\//, "");
+    await drawQR($("qr-cv"), url); $("qr-wait").hidden = true;
+  } catch (e) {
+    console.warn(e);
+    const w = $("qr-wait"); if (w) { w.textContent = netError(e); w.classList.add("err"); }
+  }
+}
+async function drawQR(cv, text) {
+  const { default: qrcode } = await import("../vendor/qrcode.mjs");
+  const qr = qrcode(0, "M"); qr.addData(text); qr.make();
+  const n = qr.getModuleCount(), q = 3, px = Math.max(4, Math.floor(300 / (n + q * 2))), W = (n + q * 2) * px;
+  cv.width = cv.height = W;
+  const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, W); ctx.fillStyle = "#120b44";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect((c + q) * px, (r + q) * px, px, px);
+}
+
+// ---------- Duo en ligne : un kayak tandem, deux PC (l'un à l'avant, l'autre à l'arrière) ----------
+let duo = null;
+const nick = () => state().settings.nick || "";
+function duoMe() { const b = selectedBoat(); return { name: (nick() || "Pagayeur").slice(0, 14), colors: { ...defaultBoat().colors, ...b.colors }, num: b.num || "7" }; }
+function showOnline(code, err) {
+  if (duo) return duoLobby();
+  modal(`<p class="eyebrow">Duo en ligne · deux PC</p><h2>Un tandem pour deux</h2>
+    <p class="muted">Ton pote et toi dans le même kayak K2 : l'un pagaie à l'avant, l'autre à l'arrière, chacun sur son PC. Plantez vos pales <b>du même côté au même moment</b> pour le bonus <b>Synchro</b>.</p>
+    <label class="field duo-nick"><span>Ton pseudo</span><input id="duo-nick" maxlength="14" placeholder="Pagayeur" autocomplete="nickname" value="${esc(nick())}"></label>
+    <div class="duo-pick">
+      <button class="btn" id="duo-create">Créer une partie</button>
+      <div class="duo-join"><input id="duo-code" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Code de la partie" value="${esc(code || "")}"><button class="btn ghost" id="duo-join">Rejoindre</button></div>
+    </div>
+    <p class="duo-err" id="duo-err">${esc(err || "")}</p>
+    <button class="btn ghost full" data-close>Annuler</button>`);
+  const keep = () => { state().settings.nick = $("duo-nick").value.trim().slice(0, 14); save(); };
+  $("duo-create").onclick = () => { keep(); duoHost(); };
+  $("duo-join").onclick = () => {
+    keep(); const c = cleanCode($("duo-code").value);
+    if (c.length !== 5) { $("duo-err").textContent = "Entre le code à 5 caractères donné par ton pote."; $("duo-code").focus(); return; }
+    duoJoin(c);
+  };
+  $("duo-code").oninput = e => e.target.value = cleanCode(e.target.value);
+  $("duo-code").onkeydown = e => { if (e.key === "Enter") $("duo-join").click(); };
+  if (code && !err) { if (nick()) $("duo-join").click(); else { $("duo-nick").focus(); $("duo-err").textContent = "Choisis ton pseudo puis « Rejoindre »."; } }
+}
+function duoBusy(title) {
+  modal(`<p class="eyebrow">Duo en ligne</p><h2>${title}</h2><div class="duo-spin"><i></i></div><button class="btn ghost full" id="duo-cancel">Annuler</button>`, true);
+  $("duo-cancel").onclick = duoQuit;
+}
+function duoNew(role) {
+  const link = new DuoLink({ onOpen: duoOpen, onData: duoData, onClose: () => duoLost("La connexion avec ton coéquipier a été coupée.") });
+  duo = { link, role, me: duoMe(), mate: null, hostSeat: 0, river: PRESETS[0].id };
+  return link;
+}
+async function duoHost() {
+  duoBusy("Création de la partie…");
+  const link = duoNew("host");
+  try { await link.host(); } catch (e) { return duoFail(link, e); }
+  if (duo?.link === link) duoLobby();
+}
+async function duoJoin(code) {
+  duoBusy("Connexion…");
+  const link = duoNew("guest");
+  try { await link.join(code); } catch (e) { return duoFail(link, e, code); }
+}
+function duoFail(link, e, code) {
+  console.warn(e); link.close();
+  if (duo?.link !== link) return; // annulé entre-temps
+  duo = null; showOnline(code, netError(e));
+}
+function duoOpen() { duo.link.send({ t: "hello", me: duo.me }); if (!race) duoLobby(); }
+function duoLost(text) {
+  if (!duo) return;
+  const inRace = !!race?.tandem;
+  duo.link.close(); duo = null; PARTNER.clear();
+  if (inRace) goHome();
+  modal(`<p class="eyebrow">Duo en ligne</p><h2>Duo terminé</h2><p class="muted">${esc(text)}</p>
+    <div class="row"><button class="btn" id="duo-again">Nouvelle partie</button><button class="btn ghost" data-close>Fermer</button></div>`);
+  $("duo-again").onclick = () => showOnline();
+}
+function duoQuit() {
+  const d = duo; duo = null; PARTNER.clear();
+  if (d) { d.link.send({ t: "bye" }); setTimeout(() => d.link.close(), 300); }
+  closeModal();
+}
+function duoLobby() {
+  const d = duo; if (!d) return;
+  const host = d.role === "host", my = host ? d.hostSeat : 1 - d.hostSeat;
+  const nm = i => i === my ? `${esc(d.me.name)}<small>toi</small>` : d.mate ? esc(d.mate.name) : `<i class="wait">En attente…</i>`;
+  const P = PRESETS.find(p => p.id === d.river), scroll = document.querySelector(".duo-rivers")?.scrollTop || 0;
+  modal(`<p class="eyebrow">Duo en ligne · ${host ? "ta partie" : "tu as rejoint la partie"}</p><h2>${d.mate ? "Équipage au complet !" : "En attente de ton pote"}</h2>
+    ${host ? `<div class="duo-share"><div class="duo-code"><span>Code</span><b>${d.link.code}</b></div><button class="btn ghost small" id="duo-copy">Copier le lien</button></div>
+      <p class="muted small">Envoie ce code ou le lien à ton pote : sur son PC, « Duo en ligne » puis « Rejoindre ».</p>` : ""}
+    <div class="duo-seats">
+      <div class="seat ${my === 0 ? "me" : ""}"><span>Avant</span><b>${nm(0)}</b><em>donne le rythme</em></div>
+      ${host ? `<button class="swap" id="duo-swap" title="Échanger les places" aria-label="Échanger les places">⇄</button>` : `<span class="swap">⇄</span>`}
+      <div class="seat ${my === 1 ? "me" : ""}"><span>Arrière</span><b>${nm(1)}</b><em>tient le cap</em></div>
+    </div>
+    <p class="eyebrow" style="margin:.3rem 0 0">Rivière</p>
+    ${host ? `<div class="duo-rivers">${PRESETS.map(p => `<button class="btn ${p.id === d.river ? "" : "ghost"} small" data-river="${p.id}">${BIOMES[p.biome]?.emoji || ""} ${esc(p.name)}</button>`).join("")}</div>
+      <button class="btn big full" id="duo-go" ${d.mate ? "" : "disabled"}>${d.mate ? "C'est parti !" : "En attente du coéquipier…"}</button>`
+    : `<p class="duo-river">${P ? `${BIOMES[P.biome]?.emoji || ""} ${esc(P.name)}` : "…"}</p><p class="muted small">L'hôte choisit la rivière et lance la course.</p>`}
+    <button class="btn ghost full" id="duo-cancel">Quitter le duo</button>`, true);
+  if (host) $("modal-panel").classList.add("wide");
+  const rv = document.querySelector(".duo-rivers"); if (rv) rv.scrollTop = scroll;
+  $("duo-cancel").onclick = duoQuit;
+  if (!host) return;
+  $("duo-copy").onclick = () => { const u = d.link.url(); navigator.clipboard?.writeText(u).then(() => toast("Lien copié : envoie-le à ton pote !"), () => prompt("Lien à envoyer :", u)); };
+  $("duo-swap").onclick = () => { d.hostSeat = 1 - d.hostSeat; duoSync(); duoLobby(); };
+  document.querySelectorAll("[data-river]").forEach(b => b.onclick = () => { d.river = b.dataset.river; duoSync(); duoLobby(); });
+  $("duo-go").onclick = duoStart;
+}
+function duoSync() { duo?.link.send({ t: "lobby", hostSeat: duo.hostSeat, river: duo.river }); }
+function duoData(m) {
+  const d = duo; if (!d) return;
+  switch (m.t) {
+    case "hello":
+      d.mate = { name: String(m.me?.name || "Pote").slice(0, 14), colors: { ...defaultBoat().colors, ...(m.me?.colors || {}) }, num: String(m.me?.num || "7").slice(0, 3) };
+      if (d.role === "host") { duoSync(); toast(`${d.mate.name} a rejoint ton tandem !`); }
+      if (!race) duoLobby();
+      break;
+    case "lobby": if (d.role === "guest") { d.hostSeat = m.hostSeat ? 1 : 0; d.river = m.river; if (!race) duoLobby(); } break;
+    case "start": if (d.role === "guest") duoBegin(m, "guest"); break;
+    case "k": PARTNER.set(m.k, m.v); break;
+    case "pause": if (race?.tandem) m.on ? pause(true) : resume(true); break;
+    case "end": if (d.role === "guest" && race?.tandem && !race.done) { race.done = true; showResults(m.res, lastRace, lastRace.key, lastRace.boatUsed); } break;
+    case "again": if (d.role === "host" && race?.done) { toast(`${d.mate?.name || "Ton pote"} relance !`); duoStart(); } break;
+    case "lobby-back": if (d.role === "guest") { stopRace(); duoLobby(); } break;
+    case "bye": duoLost(`${d.mate?.name || "Ton coéquipier"} a quitté le duo.`); break;
+    default: race?.netIn(m);
+  }
+}
+// l'hôte lance la course : même rivière, même bateau et mêmes rivaux sur les deux PC
+function duoStart() {
+  const d = duo; if (!d?.mate || !d.link.open) return;
+  const def = presetById(d.river) || presetById(PRESETS[0].id);
+  const [f, r] = d.hostSeat === 0 ? [d.me, d.mate] : [d.mate, d.me];
+  const boat = { id: "tandem", hull: "k2", name: `${f.name} & ${r.name}`, num: f.num, stripe: true, colors: { ...f.colors } };
+  const crew2 = { name: r.name, vest: r.colors.vest, helmet: r.colors.helmet };
+  const msg = { t: "start", def, boat, crew2, crew: [f.name, r.name], seat: 1 - d.hostSeat };
+  d.link.send(msg);
+  duoBegin({ ...msg, seat: d.hostSeat }, "host");
+}
+function duoBegin(m, role) {
+  closeModal(); stopRace(); $("results").hidden = true; PARTNER.clear();
+  startRace({ def: m.def, mode: "tandem", role, net: duo.link, seat: m.seat ? 1 : 0, boat: m.boat, crew2: m.crew2, crew: m.crew, from: "accueil" });
+  if (role === "guest" && race) duo.link.send({ t: "ready" });
 }
 
 // ---------- atelier ----------
@@ -393,4 +622,5 @@ function showStats() {
 initBoard(app);
 coins();
 route();
+$("pad-btn").onclick = () => showPadQR();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });

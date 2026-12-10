@@ -1,13 +1,14 @@
 // Bateaux et kayakistes détaillés : coque vernie paramétrique, accastillage, pagaie en cuillère,
 // pagayeur articulé (épaules, coudes, mains sur le manche), casque, lunettes, gilet et dossard.
-import { THREE, M4, merge, paint, numberTex, textTex, blobShadow } from "./gfx.js?v=9";
-import { HULLS } from "./data.js?v=9";
+import { THREE, M4, merge, paint, numberTex, textTex, blobShadow } from "./gfx.js?v=10";
+import { HULLS } from "./data.js?v=10";
 
 const V3 = THREE.Vector3, PI = Math.PI;
 const SKIN = ["#f3cdb0", "#e3b08a", "#c28a62", "#8d5a3b", "#5e3b28"];
 const HAIR = ["#2a1c14", "#5a3a22", "#c89a52", "#141414", "#8a3a1e", "#d9c27a"];
 const LENS = ["#ff7a1a", "#2bd4c4", "#8a5cf6", "#ffd23d", "#3bd67f", "#ff4d8d"];
 const SHIRT = ["#1d2730", "#262b33", "#0f3a4a", "#3a1f2b", "#22303a", "#2b2140"];
+const TANDEM_Z = .95; // position des deux cockpits du tandem (avant / arrière)
 const hashOf = s => { let h = 7; for (const ch of String(s ?? "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 
 // ---------- coque paramétrique ----------
@@ -133,7 +134,8 @@ export function makeBoat(cfg, opts = {}) {
   // oriente un membre : son axe x suit « dir », son axe y suit « up »
   const orient = (m, dir, up) => { const X = dir.clone().normalize(), Zb = new V3().crossVectors(X, up).normalize(), Y = new V3().crossVectors(Zb, X); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Zb)); };
 
-  if (cfg.hull === "raft") {
+  if (opts.paddlerOnly) { /* second pagayeur d'un tandem : pas de coque */ }
+  else if (cfg.hull === "raft") {
     const tubeG = paint(new THREE.TorusGeometry(.95, .3, 14, 40), (c, x, y, z) => c.set(Math.abs(z) < .04 ? trim : C.hull));
     const tube = new THREE.Mesh(tubeG, gloss({ clearcoat: .3, roughness: .5 })); tube.rotation.x = PI / 2; tube.scale.set(.82, 1.6, 1); tube.position.y = .22; body.add(tube);
     const floor = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, .1, 28), solid(C.deck, { roughness: .8 })); floor.scale.set(.82, 1, 1.6); floor.position.y = .04; body.add(floor);
@@ -161,12 +163,16 @@ export function makeBoat(cfg, opts = {}) {
     addHull(H.len, H.wid, depth, { sheer: cfg.hull === "vaa" ? .12 : cfg.hull === "canoe" ? .04 : .015 });
     const dY = F.deckH(0) + .05;
     if (cfg.hull !== "sitontop") {
-      // hiloire et jupe néoprène
-      deckParts.push([new THREE.TorusGeometry(.27, .028, 8, 28), trim, M4(0, dY + .0, 0, PI / 2, 0, 0, 1, 1.55, 1)]);
-      const sk = new THREE.CylinderGeometry(.165, .27, .16, 24, 3, true), sp = sk.attributes.position;
-      for (let i = 0; i < sp.count; i++) { const k = (.08 - sp.getY(i)) / .16; sp.setZ(i, sp.getZ(i) * (1 + .55 * k)); }
-      deckParts.push([sk, "#1b2126", M4(0, dY + .08, 0)]);
-      deckParts.push([new THREE.TorusGeometry(.168, .018, 6, 20), C.vest, M4(0, dY + .16, 0, PI / 2)]);
+      // hiloire et jupe néoprène (deux cockpits pour le tandem)
+      for (const cz of H.tandem ? [TANDEM_Z, -TANDEM_Z] : [0]) {
+        const cY = F.deckH(cz / (H.len / 2)) + .05, vest = cz < 0 && opts.crew2 ? opts.crew2.vest : C.vest;
+        deckParts.push([new THREE.TorusGeometry(.27, .028, 8, 28), trim, M4(0, cY + .0, cz, PI / 2, 0, 0, 1, 1.55, 1)]);
+        const sk = new THREE.CylinderGeometry(.165, .27, .16, 24, 3, true), sp = sk.attributes.position;
+        for (let i = 0; i < sp.count; i++) { const k = (.08 - sp.getY(i)) / .16; sp.setZ(i, sp.getZ(i) * (1 + .55 * k)); }
+        deckParts.push([sk, "#1b2126", M4(0, cY + .08, cz)]);
+        deckParts.push([new THREE.TorusGeometry(.168, .018, 6, 20), vest, M4(0, cY + .16, cz, PI / 2)]);
+      }
+      void dY;
     } else {
       // baquet ouvert, dossier
       deckParts.push([new THREE.CylinderGeometry(.27, .24, .05, 24), "#22282d", M4(0, dY - .01, -.02, 0, 0, 0, 1, 1, 2.2)]);
@@ -174,7 +180,7 @@ export function makeBoat(cfg, opts = {}) {
     }
     // sandows avant / arrière + poignées
     const bung = cfg.hull === "slalom" || cfg.hull === "canoe" ? 0 : 1;
-    if (bung) for (const [z0, z1] of [[.28, .55], [-.32, -.6]]) {
+    if (bung) for (const [z0, z1] of H.tandem ? [[.56, .78], [-.58, -.8]] : [[.28, .55], [-.32, -.6]]) {
       deckParts.push([deckTube(F, [[-.75, z0], [.75, z1]]), trim], [deckTube(F, [[.75, z0], [-.75, z1]]), trim], [deckTube(F, [[-.8, z0], [.8, z0]]), trim]);
     }
     if (cfg.hull === "mer" || cfg.hull === "descente") for (const z of [.62, -.5]) { const p = F.deck(0, z, .0); deckParts.push([new THREE.CylinderGeometry(.11, .12, .03, 18), "#1b1f22", M4(p.x, p.y + .06, p.z, 0, 0, 0, 1, 1, 1.25)]); }
@@ -189,8 +195,10 @@ export function makeBoat(cfg, opts = {}) {
       }
     }
     if (cfg.hull === "mer") deckParts.push([new THREE.BoxGeometry(.02, .26, .22), trim, M4(0, .03, -H.len / 2 - .02)]);
-    decal(.62, 1); decal(.62, -1);
+    decal(H.tandem ? .72 : .62, 1); decal(H.tandem ? .72 : .62, -1);
   }
+  if (H.tandem && !opts.paddlerOnly) seatZ = TANDEM_Z;
+  if (opts.seatZ != null) seatZ = opts.seatZ;
   if (deckParts.length) body.add(new THREE.Mesh(merge(deckParts), vc({ roughness: .5 })));
 
   // ---------- pagayeur ----------
@@ -308,13 +316,13 @@ export function makeBoat(cfg, opts = {}) {
   if (stand) paddle.position.y = hips + .38;
 
   // étiquette (nom)
-  if (opts.label && !ghost) {
+  if (opts.label && !ghost && !opts.paddlerOnly) {
     const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(opts.label, "rgba(0,0,0,0)", opts.labelColor || "#fff", 256, 64), depthTest: false, transparent: true }));
     lab.scale.set(2.4, .6, 1); lab.position.y = hips + 1.45; lab.renderOrder = 10; grp.add(lab); grp.userData.label = lab;
   }
   // ombre douce sur l'eau
   let shadow = null;
-  if (!ghost) { const L = cfg.hull === "raft" ? 3.4 : H.len, W = cfg.hull === "raft" ? 2.2 : cfg.hull === "vaa" ? 2.4 : H.wid * 2; shadow = blobShadow(W * 1.25, L * 1.12, .4); shadow.position.set(cfg.hull === "vaa" ? -.6 : 0, .035, 0); grp.add(shadow); }
+  if (!ghost && !opts.paddlerOnly) { const L = cfg.hull === "raft" ? 3.4 : H.len, W = cfg.hull === "raft" ? 2.2 : cfg.hull === "vaa" ? 2.4 : H.wid * 2; shadow = blobShadow(W * 1.25, L * 1.12, .4); shadow.position.set(cfg.hull === "vaa" ? -.6 : 0, .035, 0); grp.add(shadow); }
 
   // ---------- animation ----------
   const S = new V3(), Hd = new V3(), E = new V3(), D = new V3(), P = new V3(), Z = new V3(0, 0, 1), tmp = new V3();
@@ -371,6 +379,14 @@ export function makeBoat(cfg, opts = {}) {
     },
   });
   grp.userData.animate(0, 0);
+  // tandem : un second pagayeur dans le cockpit arrière, avec ses propres couleurs
+  if (H.tandem && !opts.paddlerOnly) {
+    const c2 = opts.crew2 || {};
+    const mate = makeBoat({ ...cfg, name: c2.name || (cfg.name || "") + " 2", num: c2.num || cfg.num, colors: { ...C, vest: c2.vest || C.vest, helmet: c2.helmet || C.helmet } }, { paddlerOnly: true, seatZ: -TANDEM_Z, ghost });
+    const ud2 = mate.userData;
+    body.add(ud2.pad);
+    grp.userData.crew2 = ud2;
+  }
   return grp;
 }
 
