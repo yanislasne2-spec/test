@@ -6,10 +6,16 @@ import { HULLS, RIVALS, fmt } from "./data.js?v=12";
 import { Fauna } from "./life.js?v=12";
 import { Powers, POWERS } from "./powers.js?v=12";
 import { PADS, PARTNER } from "./net.js?v=12";
+import { Post } from "./post.js?v=12";
+import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=12";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
 const _eye = new THREE.Vector3();
+// le HUD n'écrit dans la page que ce qui a changé (chaque écriture coûte une mise en page)
+const setT = (el, t) => { if (el && el._t !== t) { el._t = t; el.textContent = t; } };
+const setH = (el, h) => { if (el && el._h !== h) { el._h = h; el.innerHTML = h; } };
+const setW = (el, w) => { if (el && el._w !== w) { el._w = w; el.style.width = w; } };
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -111,12 +117,10 @@ export class Race {
     // Duo en ligne : l'hôte fait tourner la course, l'invité affiche ce que l'hôte lui envoie (« marionnette »)
     this.tandem = this.mode === "tandem"; this.role = opts.role || null; this.puppet = this.role === "guest"; this.net = opts.net || null;
     this.C = opts.course || buildCourse(opts.def);
-    this.world = buildWorld(this.C);
+    this.world = buildWorld(this.C, { level: this.demo ? "basse" : preset().level });
     this.scene = this.world.scene; this.scene.userData.spray = this.world.biome?.spray;
-    const dprMax = this.demo ? 1.25 : (matchMedia("(pointer:coarse)").matches ? 1.5 : 1.75);
-    this.renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, powerPreference: "high-performance" });
-    this.pr = this.prMax = Math.min(devicePixelRatio || 1, dprMax);
-    this.renderer.setPixelRatio(this.pr);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", stencil: false });
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.shadowMap.autoUpdate = false;
     setupRenderer(this.renderer, this.world.biome?.lava ? 1.0 : 1.08);
     try { this.scene.environment = makeEnv(this.renderer, this.world.biome); } catch (e) { console.warn(e); } // reflets sur coques et casques
     this.views0Far = 4000;
@@ -132,6 +136,7 @@ export class Race {
     try { this.powers = new Powers(this); } catch (e) { console.error(e); this.powers = null; }
     this.views = (this.players.length ? this.players : [this.boats[0]]).map((b, k) => ({ boat: b, cam: new THREE.PerspectiveCamera(62, 1, .1, 6000), camMode: (opts.camMode || 0) % CAM_NAMES.length, k, camPos: null, seat: b.crew ? (opts.seat || 0) : 0 }));
     this.buildHud();
+    this.applyQuality();
     this.t = 0; this.raceT = -3.2; this.state = this.tandem ? "waiting" : "countdown"; this.paused = false; this.lastCount = 4; this.started = this.demo; this.waitT = 0;
     this.endTimer = null; this.done = false;
     this.onResize = () => this.resize(); addEventListener("resize", this.onResize); this.resize();
@@ -283,9 +288,38 @@ export class Race {
   }
   allMsg(t, cls, dur, local) { this.views.forEach(v => this.msg(v, t, cls, dur, local)); }
 
+  // qualité graphique : préréglage choisi (ou Auto), définition, halo, ombres, distances d'affichage
+  applyQuality() {
+    const r = this.renderer;
+    let P = preset();
+    if (this.demo) P = preset(P.level === "basse" ? "basse" : "moyenne"); // la course de fond de l'accueil reste légère
+    this.Q = P;
+    const post = P.post && Post.ok(r);
+    if (post && !this.post) this.post = new Post(r);
+    if (!post && this.post) { this.post.dispose(); this.post = null; }
+    if (this.post) this.post.bloom = P.bloom;
+    this.prMax = P.prMax; this.prMin = P.prMin; this.pr = P.prMax;
+    // avec la passe finale, la toile reste à la définition de l'écran : seule la scène est adaptée
+    r.setPixelRatio(this.post ? Math.min(devicePixelRatio || 1, 2) : this.pr);
+    const sh = P.shadow > 0;
+    if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(mm => mm.needsUpdate = true); }); }
+    this.world.shadows(sh ? P.shadow : 0, P.shadowR);
+    const an = Math.min(P.aniso, r.capabilities.getMaxAnisotropy());
+    this.scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(mm => { if (mm.map && mm.map.anisotropy !== an) { mm.map.anisotropy = an; mm.map.needsUpdate = true; } }); });
+    this.fpsN = this.fpsT = 0; this.good = 0; this.slow = 0;
+    this.showFps(gfx.fps);
+    if (this.views) { this.world.lod(this.views.map(v => v.cam), P, true); this.resize(); }
+  }
+  // compteur d'images par seconde (option des réglages graphiques)
+  showFps(on) {
+    if (on && !this.fpsEl && !this.demo) { this.fpsEl = document.createElement("div"); this.fpsEl.className = "fps-meter"; this.fpsEl.textContent = "…"; this.hudRoot.appendChild(this.fpsEl); }
+    if (!on && this.fpsEl) { this.fpsEl.remove(); this.fpsEl = null; }
+  }
+  setPr(pr) { this.pr = pr; if (!this.post) this.renderer.setPixelRatio(pr); this.resize(); }
   resize() {
     const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
     this.renderer.setSize(W, H, false);
+    this.post?.setSize(W * this.pr, H * this.pr);
     const n = this.views.length;
     const vertical = n === 2 && W < H;
     this.views.forEach((v, k) => {
@@ -739,6 +773,7 @@ export class Race {
     this.animateBoats(dt);
     this.spray.update(dt);
     this.world.update(this.t, this.views[0].cam);
+    this.world.lod(this.views.map(v => v.cam), this.Q);
     if (this.ghost) this.updateGhost();
     if (!this.demo && !this.puppet && this.state === "racing" && this.players[0] && !this.players[0].finished) {
       this.recT = (this.recT || 0) + dt;
@@ -825,16 +860,28 @@ export class Race {
     }
   }
 
-  // résolution adaptative : si les images ralentissent, on baisse la définition plutôt que la fluidité
+  // fluidité d'abord : on mesure les images par seconde. Si ça rame, la définition baisse un peu
+  // (jamais sous le plancher du préréglage) ; si ça rame encore, le mode Auto retire des détails.
+  // Quand tout va bien depuis un moment, la définition remonte.
   adapt(raw) {
     if (this.paused || raw <= 0 || raw > .25) return;
-    this.fpsN = (this.fpsN || 0) + 1; this.fpsT = (this.fpsT || 0) + raw;
-    if (this.fpsT < 2) return;
-    const avg = this.fpsT / this.fpsN; this.fpsN = this.fpsT = 0;
-    let pr = this.pr;
-    if (avg > 1 / 45 && pr > .6) { pr = Math.max(.6, pr - .25); this.prDown = true; }
-    else if (avg < 1 / 58 && pr < this.prMax && !this.prDown && this.t > 6) pr = Math.min(this.prMax, pr + .125);
-    if (pr !== this.pr) { this.pr = pr; this.renderer.setPixelRatio(pr); this.resize(); }
+    this.fpsN++; this.fpsT += raw; this.fMin = Math.min(this.fMin ?? 1, raw); this.fMax = Math.max(this.fMax ?? 0, raw);
+    if (this.fpsT < 1.5) return;
+    const fps = this.fpsN / this.fpsT, steady = this.fMax - this.fMin < .006;
+    this.fpsN = this.fpsT = 0; this.fMin = this.fMax = null; this.fps = fps;
+    if (this.fpsEl) this.fpsEl.textContent = Math.round(fps) + " i/s · " + this.Q.level[0].toUpperCase() + this.Q.level.slice(1) + " · " + Math.round(this.pr * 100) + " %";
+    if (this.t < 3 || this.demo) return; // le temps que tout se charge
+    if (fps < 50 && !(steady && fps > 27)) { // (images très régulières à 30 i/s : écran ou économie d'énergie, rien à gagner)
+      this.good = 0; this.upWait = Math.min(40, (this.upWait || 6) * 1.5);
+      if (this.pr > this.prMin + .01) this.setPr(Math.max(this.prMin, this.pr * .88));
+      else if (gfx.level === "auto" && ++this.slow >= 2) {
+        const i = LEVELS.indexOf(this.Q.level);
+        if (i >= 0 && i < LEVELS.length - 1) { setAutoLevel(LEVELS[i + 1]); this.applyQuality(); this.o.onQuality?.(this.Q.level); }
+      }
+    } else {
+      this.slow = 0;
+      if (fps >= 57 && this.pr < this.prMax - .01 && (this.good += 1.5) >= (this.upWait || 6)) { this.good = 0; this.setPr(Math.min(this.prMax, this.pr * 1.08)); }
+    }
   }
   collideBoats() {
     const B = this.boats;
@@ -996,20 +1043,31 @@ export class Race {
   }
 
   render() {
-    const r = this.renderer, H = this.root.clientHeight || innerHeight;
+    const r = this.renderer, W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, one = this.views.length === 1;
     // en POV, on cache la tête du kayakiste (sinon la caméra est dedans)
     const heads = v => { for (const b of this.players) { const ud = b.mesh.userData, me = v.camMode === 3 && v.boat === b;
       for (const m of ud.headParts || []) m.visible = !(me && !v.seat);
       for (const m of ud.crew2?.headParts || []) m.visible = !(me && v.seat); } };
-    if (this.views.length === 1) { heads(this.views[0]); r.setScissorTest(false); r.setViewport(0, 0, this.root.clientWidth || innerWidth, H); r.render(this.scene, this.views[0].cam); return; }
-    r.setScissorTest(true);
-    for (const v of this.views) {
-      const { x, y, w, h } = v.rect;
-      r.setViewport(x, y, w, h); r.setScissor(x, y, w, h);
-      this.boats.forEach(b => { if (b.mesh.userData.label) b.mesh.userData.label.visible = b !== v.boat; });
-      heads(v);
-      r.render(this.scene, v.cam);
+    if (r.shadowMap.enabled) {
+      // la zone d'ombres couvre ce que regardent les joueurs, un peu devant eux
+      let x = 0, y = 0, z = 0; const R = this.Q.shadowR || 50;
+      for (const v of this.views) { v.cam.getWorldDirection(_eye); x += v.cam.position.x + _eye.x * R * .7; y += v.boat.y; z += v.cam.position.z + _eye.z * R * .7; }
+      const n = this.views.length; this.world.follow(x / n, y / n, z / n);
+      r.shadowMap.needsUpdate = true; // une seule fois par image, même en écran partagé
     }
+    const draw = rt => {
+      const sx = rt ? rt.width / W : 1, sy = rt ? rt.height / H : 1;
+      for (const v of this.views) {
+        const { x, y, w, h } = one ? { x: 0, y: 0, w: W, h: H } : v.rect;
+        if (rt) { rt.viewport.set(x * sx, y * sy, w * sx, h * sy); rt.scissor.copy(rt.viewport); rt.scissorTest = !one; r.setRenderTarget(rt); }
+        else { r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(!one); }
+        if (!one) this.boats.forEach(b => { if (b.mesh.userData.label) b.mesh.userData.label.visible = b !== v.boat; });
+        heads(v);
+        r.render(this.scene, v.cam);
+      }
+    };
+    if (this.post) this.post.render(draw, W * r.getPixelRatio());
+    else draw(null);
   }
 
   // ---------- HUD ----------
@@ -1019,41 +1077,41 @@ export class Race {
     for (const v of this.views) {
       const b = v.boat, C = this.C;
       const t = this.state === "countdown" ? 0 : (b.finished ? b.time : this.raceT);
-      v.q(".hud-time").textContent = fmt(t + (b.finished ? b.pen : 0));
+      setT(v.q(".hud-time"), fmt(t + (b.finished ? b.pen : 0)));
       const spdRel = Math.hypot(b.vx, b.vz) * 3.6;
-      v.q(".h-spd").textContent = Math.round(spdRel);
-      v.q(".stam i").style.width = (b.stam * 100).toFixed(0) + "%";
+      setT(v.q(".h-spd"), String(Math.round(spdRel)));
+      setW(v.q(".stam i"), (b.stam * 100).toFixed(0) + "%");
       const S = b.crew ? b.crew[v.seat].st : b.st, on = S.side && S.t < 1;
       if (b.crew) {
         for (let i = 0; i < 2; i++) { const c = b.crew[i].st, el = v.q(".cw-" + i); el?.classList.toggle("on", !!c.side && c.t < .5); }
-        const sy = v.q(".sync"); if (sy) { sy.firstChild.style.width = ((b.syncLvl || 0) * 100).toFixed(0) + "%"; sy.classList.toggle("hot", (b.syncLvl || 0) > .6); }
+        const sy = v.q(".sync"); if (sy) { setW(sy.firstChild, ((b.syncLvl || 0) * 100).toFixed(0) + "%"); sy.classList.toggle("hot", (b.syncLvl || 0) > .6); }
       }
       this.speedLines(v, dt);
       v.q(".pk-l").classList.toggle("on", on && S.side > 0); v.q(".pk-r").classList.toggle("on", on && S.side < 0);
       v.q(".pk-l").classList.toggle("next", !on && S.last < 0); v.q(".pk-r").classList.toggle("next", !on && S.last > 0);
-      v.q(".rhythm i").style.width = (S.rhythm * 100).toFixed(0) + "%";
+      setW(v.q(".rhythm i"), (S.rhythm * 100).toFixed(0) + "%");
       const pw = v.q(".hud-power");
       if (pw) {
         const st = b.pow ? "on" : b.ready ? "ready" : "charge";
         const lab = b.pow ? `${POWERS[b.pow].icon} ${POWERS[b.pow].name}` : b.ready ? `${POWERS[b.ready].icon} ${POWERS[b.ready].name} : ${v.powKey}` : b.stun > 0 ? "💫 Étourdi" : "Super : pagaie en rythme";
         if (pw.dataset.st !== st) { pw.dataset.st = st; pw.className = "hud-power " + st; }
         if (pw.dataset.l !== lab) { pw.dataset.l = lab; pw.lastChild.textContent = lab; }
-        pw.firstChild.firstChild.style.width = ((b.pow ? Math.max(0, b.powT / POWERS[b.pow].dur) : b.charge) * 100).toFixed(0) + "%";
+        setW(pw.firstChild.firstChild, ((b.pow ? Math.max(0, b.powT / POWERS[b.pow].dur) : b.charge) * 100).toFixed(0) + "%");
       }
       // l'aide reste affichée pendant le départ, puis disparaît dès que le joueur a trouvé le rythme
       const hint = v.q(".hud-hint");
       if (hint && !v.hintGone && (this.raceT > 9 || S.rhythm > .6)) { v.hintGone = true; hint.classList.add("gone"); }
-      const pos = v.q(".h-pos"); if (pos) pos.innerHTML = `${order.indexOf(b) + 1}<small>/${this.boats.length}</small>`;
-      const lap = v.q(".h-lap"); if (lap) lap.innerHTML = `${clamp(b.lap + 1, 1, C.laps)}<small>/${C.laps}</small>`;
-      const left = v.q(".h-left"); if (left) { const tot = C.closed ? C.L * C.laps : C.sEnd - C.sStart; left.innerHTML = Math.max(0, Math.round(tot - b.progress)) + "<small> m</small>"; }
-      const gates = v.q(".h-gates"); if (gates) gates.innerHTML = `${b.gNext}<small>/${C.gates.length * C.laps}</small>`;
-      const pen = v.q(".h-pen"); if (pen) pen.textContent = b.pen + " s";
+      const pos = v.q(".h-pos"); if (pos) setH(pos, `${order.indexOf(b) + 1}<small>/${this.boats.length}</small>`);
+      const lap = v.q(".h-lap"); if (lap) setH(lap, `${clamp(b.lap + 1, 1, C.laps)}<small>/${C.laps}</small>`);
+      const left = v.q(".h-left"); if (left) { const tot = C.closed ? C.L * C.laps : C.sEnd - C.sStart; setH(left, Math.max(0, Math.round(tot - b.progress)) + "<small> m</small>"); }
+      const gates = v.q(".h-gates"); if (gates) setH(gates, `${b.gNext}<small>/${C.gates.length * C.laps}</small>`);
+      const pen = v.q(".h-pen"); if (pen) setT(pen, b.pen + " s");
       if (this.hudT % 6 === 0) {
         const brd = v.q(".hud-board");
-        if (brd) brd.innerHTML = order.map((o, k) => `<div class="${o === b ? "me" : ""}"><i>${k + 1}</i>${o.name}</div>`).join("");
+        if (brd) setH(brd, order.map((o, k) => `<div class="${o === b ? "me" : ""}"><i>${k + 1}</i>${o.name}</div>`).join(""));
       }
       // carte
-      if (v.map && v.mapBase) {
+      if (v.map && v.mapBase && this.hudT % 2 === 0) { // la carte : 30 fois par seconde suffit
         const ctx = v.map.getContext("2d"), d = v.dpr; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, v.map.width, v.map.height); ctx.drawImage(v.mapBase, 0, 0); ctx.setTransform(d, 0, 0, d, 0, 0);
         if (this.ghost?.mesh.visible) { ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.beginPath(); ctx.arc(v.T.X(this.ghost.mesh.position.x), v.T.Y(this.ghost.mesh.position.z), 3, 0, 7); ctx.fill(); }
         for (const o of this.boats) { if (o === b) continue; ctx.fillStyle = o.color || "#fff"; ctx.beginPath(); ctx.arc(v.T.X(o.x), v.T.Y(o.z), 3, 0, 7); ctx.fill(); }
@@ -1082,7 +1140,7 @@ export class Race {
     this.views.forEach(v => { clearTimeout(v.msgT); clearTimeout(v.subT); });
     this.fauna?.dispose(); this.powers?.dispose(); this.world.dispose(); this.spray.geo.dispose();
     const w0 = this.boats.find(b => b.wake)?.wake; if (w0) { w0.geometry.dispose(); w0.material.map?.dispose(); this.boats.forEach(b => b.wake?.material.dispose()); }
-    this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
+    this.post?.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
     this.sound?.stop(); this.hudRoot.innerHTML = "";
   }
 }

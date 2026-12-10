@@ -576,3 +576,15 @@ button.swap:hover{border-color:var(--yellow);color:var(--yellow)}
 .duo-spin i{border-color:rgba(255,255,255,.15);border-top-color:var(--yellow)}
 .duo-crew{font:italic 800 1.05rem/1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--yellow);margin:-.2rem 0 .3rem}
 @media (max-width:480px){.duo-seats{grid-template-columns:1fr}.swap{justify-self:center;transform:rotate(90deg)}}
+
+/* ---------- réglages graphiques (pause) ---------- */
+.gfx-set{display:grid;gap:.45rem;margin-top:.4rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.gfx-set .eyebrow{margin:0}
+.gfx-set .seg{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:rgba(5,8,40,.45);padding:3px;border-radius:8px;border:1px solid var(--line-soft)}
+.gfx-set .seg button{font:italic 800 .78rem/1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--dim);background:none;border:0;border-radius:6px;padding:.55rem .1rem;cursor:pointer}
+.gfx-set .seg button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.gfx-set .seg button.on{color:#1a1040;background:linear-gradient(180deg,var(--yellow),var(--yellow2));box-shadow:0 2px 0 #b87800}
+.gfx-set .small{margin:0;font-size:.74rem}
+.chk{display:flex;align-items:center;gap:.5rem;font-size:.82rem;color:var(--dim);cursor:pointer}
+.chk input{width:1rem;height:1rem;accent-color:var(--yellow)}
+.fps-meter{position:absolute;left:50%;bottom:calc(.4rem + var(--sab));transform:translateX(-50%);font:700 .72rem/1 var(--mono);color:#fff;background:rgba(5,8,40,.6);padding:.3rem .55rem;border-radius:6px;pointer-events:none;z-index:5;white-space:nowrap}

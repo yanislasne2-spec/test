@@ -4,6 +4,7 @@ import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thu
 import { initBoard, showBoard, decodeDef } from "./board.js?v=12";
 import { Race, BoatViewer, boatSnapshot } from "./race.js?v=12";
 import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=12";
+import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=12";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -182,7 +183,7 @@ function startRace(opts) {
     race = new Race($("race-canvas"), $("hud"), {
       def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
       role: opts.role, net: opts.net, seat: opts.seat, crew2: opts.crew2, crew: opts.crew,
-      onPause: () => pause(), onResume: () => resume(), onError: raceFailed, onCam: m => { S.settings.cam = m; save(); },
+      onPause: () => pause(), onResume: () => resume(), onError: raceFailed, onQuality: l => toast(`Graphismes ajustés pour rester fluide : ${LABELS[l]}`), onCam: m => { S.settings.cam = m; save(); },
       onFinish: res => { if (opts.role === "host") duo?.link.send({ t: "end", res: { ...res, ghost: null } }); showResults(res, opts, key, boat); },
     });
   } catch (e) { raceFailed(e); return; }
@@ -208,12 +209,26 @@ function stopRace() {
   $("race").hidden = true; $("rotate").hidden = true;
 }
 // (remote : la pause vient du coéquipier du Duo en ligne, on ne la renvoie pas)
-function pause(remote) { if (!race || race.done || race.paused) return; race.pause(); $("pause").hidden = false; if (race.tandem && !remote) duo?.link.send({ t: "pause", on: 1 }); }
+function pause(remote) { if (!race || race.done || race.paused) return; race.pause(); renderGfx(); $("pause").hidden = false; if (race.tandem && !remote) duo?.link.send({ t: "pause", on: 1 }); }
 function resume(remote) { if (!race || !race.paused) return; $("pause").hidden = true; race.resume(); if (race.tandem && !remote) duo?.link.send({ t: "pause", on: 0 }); }
 $("pause-btn").onclick = () => race?.paused ? resume() : pause();
 $("cam-btn").onclick = e => { e.currentTarget.blur(); race?.views.forEach(v => race.cycleCam(v)); };
 $("p-resume").onclick = () => resume();
 $("p-pad").onclick = () => showPadQR();
+// réglages graphiques (pause) : Auto ou un préréglage, et le compteur d'images par seconde
+function renderGfx() {
+  const el = $("p-gfx"); if (!el) return;
+  el.innerHTML = ["auto", "ultra", "haute", "moyenne", "basse"].map(l => `<button class="${gfx.level === l ? "on" : ""}" data-gfx="${l}">${LABELS[l]}</button>`).join("");
+  $("p-gfx-note").textContent = gfx.level === "auto" ? `Auto : ${LABELS[currentLevel()]} pour cet appareil, ajusté en jeu pour rester fluide.` : "Si ça saccade, choisis un niveau plus bas ou Auto.";
+  $("p-fps").checked = !!gfx.fps;
+}
+$("p-gfx").onclick = e => {
+  const b = e.target.closest("[data-gfx]"); if (!b) return;
+  saveGfx({ level: b.dataset.gfx }); if (b.dataset.gfx === "auto") setAutoLevel(null);
+  race?.applyQuality(); renderGfx();
+};
+$("p-fps").onchange = e => { saveGfx({ fps: e.target.checked }); race?.showFps(gfx.fps); };
+renderGfx();
 $("p-restart").onclick = () => { const o = lastRace; stopRace(); startRace(o); };
 $("p-edit").onclick = () => { const o = lastRace; stopRace(); if (o.def.sprint) { location.hash = "#modes"; route(); return; } showBoardFrom(o.def); };
 $("p-quit").onclick = () => { const from = lastRace?.from || "accueil"; if (race?.tandem) duoQuit(); stopRace(); if (location.hash.slice(1).split("?")[0] === from) { current = null; route(); } else location.hash = "#" + from; };
