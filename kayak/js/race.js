@@ -1,11 +1,11 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=11";
-import { setupRenderer, makeEnv } from "./gfx.js?v=11";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=11";
-import { HULLS, RIVALS, fmt } from "./data.js?v=11";
-import { Fauna } from "./life.js?v=11";
-import { Powers, POWERS } from "./powers.js?v=11";
-import { PADS, PARTNER } from "./net.js?v=11";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=12";
+import { setupRenderer, makeEnv } from "./gfx.js?v=12";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=12";
+import { HULLS, RIVALS, fmt } from "./data.js?v=12";
+import { Fauna } from "./life.js?v=12";
+import { Powers, POWERS } from "./powers.js?v=12";
+import { PADS, PARTNER } from "./net.js?v=12";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];

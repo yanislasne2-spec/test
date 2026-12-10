@@ -1,6 +1,6 @@
 // Manette téléphone : se connecte à l'écran (code du QR code), envoie l'appui de chaque touche
 // et affiche l'état de la course (place, vitesse, rythme, super-pouvoir). Vibre quand ça cogne.
-import { openPeer, keepAlive, ID_PREFIX, cleanCode, netError, Chan, onRelay, aboutPeer } from "./net.js?v=11";
+import { openPeer, keepAlive, ID_PREFIX, cleanCode, netError, Chan, onRelay, aboutPeer } from "./net.js?v=12";
 
 const $ = id => document.getElementById(id);
 const body = document.body;
@@ -53,8 +53,8 @@ async function connect() {
 function hello() { helloAt = performance.now(); ch?.send({ t: "hello", id: devId, name: "Téléphone" }); }
 function failed(e) {
   clearTimeout(waitT); ch?.close(); ch = null; slot = null;
-  const msg = e?.type === "peer-unavailable" || e?.type === "timeout"
-    ? "Écran introuvable. Sur ton écran, clique sur « Manette » et vérifie le code."
+  const msg = e?.type === "peer-unavailable" ? "Écran introuvable. Sur ton écran, clique sur « Manette » et vérifie le code."
+    : e?.type === "timeout" ? "Ton écran ne répond pas. Recharge la page du jeu sur l'ordinateur, puis scanne le nouveau QR code."
     : netError(e);
   connecting("Pas de connexion", msg, true);
   setBadge(false);

@@ -1,9 +1,9 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=11";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=11";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=11";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=11";
-import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=11";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=12";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=12";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=12";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=12";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=12";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
