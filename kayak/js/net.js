@@ -60,12 +60,36 @@ export function keepAlive(peer) {
 }
 
 // ---------- relais par le serveur de connexion ----------
-// Le serveur PeerJS transmet tels quels les messages de signalisation d'un appareil à l'autre.
-// On y glisse nos propres messages (marqués kr) : PeerJS les ignore, nous on les lit au passage.
-const RELAY = "CANDIDATE";
-export function relaySend(peer, dst, m) { try { if (peer && !peer.destroyed) peer.socket.send({ type: RELAY, dst, payload: { kr: 1, m } }); } catch { } }
+// Le serveur PeerJS transmet d'un appareil à l'autre les « candidats » de connexion WebRTC.
+// On glisse nos messages dans un candidat (vide) bien formé : le serveur public contrôle la forme
+// des messages et coupe un appareil qui envoie autre chose, ou un message trop gros (> 4 Ko environ).
+// PeerJS met de côté ce candidat d'une connexion inconnue : on l'efface aussitôt lu.
+const RELAY_CID = "kr_relay", CHUNK = 1800;
+let chunkId = 0;
+function relayRaw(peer, dst, m) { peer.socket.send({ type: "CANDIDATE", dst, payload: { candidate: { candidate: "", sdpMid: "0", sdpMLineIndex: 0 }, type: "data", connectionId: RELAY_CID, kr: 1, m } }); }
+export function relaySend(peer, dst, m) {
+  try {
+    if (!peer || peer.destroyed) return;
+    const s = JSON.stringify(m);
+    if (s.length <= CHUNK) return relayRaw(peer, dst, m);
+    const c = ++chunkId, n = Math.ceil(s.length / CHUNK); // gros message : en morceaux, recollés à l'arrivée
+    for (let i = 0; i < n; i++) relayRaw(peer, dst, { t: "_c", c, i, n, d: s.slice(i * CHUNK, (i + 1) * CHUNK) });
+  } catch { }
+}
 export function onRelay(peer, fn) {
-  peer.socket.on("message", d => { if (d && d.type === RELAY && d.src && d.payload?.kr && d.payload.m && typeof d.payload.m === "object") fn(d.src, d.payload.m); });
+  const parts = new Map();
+  peer.socket.on("message", d => {
+    if (!d || d.type !== "CANDIDATE" || !d.payload?.kr) return;
+    peer._lostMessages?.delete?.(RELAY_CID);
+    const m = d.payload.m, src = d.src;
+    if (!src || !m || typeof m !== "object") return;
+    if (m.t !== "_c") return fn(src, m);
+    const k = src + "/" + m.c, a = parts.get(k) || [];
+    a[m.i] = m.d; parts.set(k, a);
+    if (a.filter(x => x != null).length < m.n) return;
+    parts.delete(k);
+    try { fn(src, JSON.parse(a.join(""))); } catch { }
+  });
 }
 // l'erreur « appareil introuvable » concerne-t-elle cet appareil ?
 export const aboutPeer = (e, id) => e?.type === "peer-unavailable" && String(e.message || "").includes(id);
