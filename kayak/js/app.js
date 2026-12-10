@@ -1,9 +1,9 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=10";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=10";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=10";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=10";
-import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=10";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=11";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=11";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=11";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=11";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=11";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -474,7 +474,7 @@ function duoData(m) {
       break;
     case "lobby": if (d.role === "guest") { d.hostSeat = m.hostSeat ? 1 : 0; d.river = m.river; if (!race) duoLobby(); } break;
     case "start": if (d.role === "guest") duoBegin(m, "guest"); break;
-    case "k": PARTNER.set(m.k, m.v); break;
+    case "k": PARTNER.set(m.k, m.v, m.q); break;
     case "pause": if (race?.tandem) m.on ? pause(true) : resume(true); break;
     case "end": if (d.role === "guest" && race?.tandem && !race.done) { race.done = true; showResults(m.res, lastRace, lastRace.key, lastRace.boatUsed); } break;
     case "again": if (d.role === "host" && race?.done) { toast(`${d.mate?.name || "Ton pote"} relance !`); duoStart(); } break;

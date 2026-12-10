@@ -1,15 +1,15 @@
 // Manette téléphone : se connecte à l'écran (code du QR code), envoie l'appui de chaque touche
 // et affiche l'état de la course (place, vitesse, rythme, super-pouvoir). Vibre quand ça cogne.
-import { openPeer, keepAlive, ID_PREFIX, cleanCode, netError } from "./net.js?v=10";
+import { openPeer, keepAlive, ID_PREFIX, cleanCode, netError, Chan, onRelay, aboutPeer } from "./net.js?v=11";
 
 const $ = id => document.getElementById(id);
 const body = document.body;
 const devId = (() => { try { let v = localStorage.getItem("kayak-pad-id"); if (!v) { v = Math.random().toString(36).slice(2, 10); localStorage.setItem("kayak-pad-id", v); } return v; } catch { return Math.random().toString(36).slice(2, 10); } })();
 let code = cleanCode(location.hash.slice(1)).slice(0, 4);
-let peer = null, conn = null, slot = null, st = {}, lastSt = 0, tries = 0, retryT = 0;
+let peer = null, peerP = null, ch = null, slot = null, st = {}, lastSt = 0, tries = 0, retryT = 0, waitT = 0, helloAt = 0;
 const held = new Map(); // touche → nombre de doigts dessus
 
-const buzz = p => { try { navigator.vibrate?.(p); } catch { } };
+const buzz = p => { try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(p); } catch { } };
 const show = s => { if (body.dataset.screen !== s) body.dataset.screen = s; };
 function connecting(title, msg, err) {
   show("connect");
@@ -18,27 +18,41 @@ function connecting(title, msg, err) {
 }
 
 // ---------- connexion ----------
-async function connect() {
-  clearTimeout(retryT);
-  if (code.length !== 4) { show("code"); $("code-in").value = code; return; }
-  connecting(tries ? "Reconnexion…" : "Connexion…", "On rejoint ton écran (code " + code + ").");
-  try {
-    if (!peer || peer.destroyed) {
-      peer = await openPeer(null); keepAlive(peer);
-      peer.on("error", e => { if (conn && !conn.open) failed(e); });
-    }
-    if (conn) { const old = conn; conn = null; try { old.close(); } catch { } }
-    const c = peer.connect(ID_PREFIX + "pad-" + code, { reliable: true, serialization: "json", metadata: { id: devId } });
-    conn = c;
-    const to = setTimeout(() => { if (conn === c && !c.open) failed({ type: "timeout" }); }, 12000);
-    c.on("open", () => { clearTimeout(to); tries = 0; c.send({ t: "name", name: "Téléphone" }); });
-    c.on("data", m => { if (conn === c && m && typeof m === "object") onData(m); });
-    c.on("close", () => { if (conn !== c) return; conn = null; lost(); });
-    c.on("error", () => { });
-  } catch (e) { failed(e); }
+// 1) on rejoint le serveur de connexion  2) on dit bonjour à l'écran par ce serveur (marche sur tous
+// les réseaux)  3) en même temps on tente la liaison directe, plus rapide, qui prend le relais si elle passe
+function getPeer() {
+  if (peer && !peer.destroyed && !peer.disconnected) return Promise.resolve(peer);
+  if (peer && !peer.destroyed) { try { peer.destroy(); } catch { } }
+  return peerP ||= openPeer(null).then(p => {
+    peer = p; peerP = null; keepAlive(p);
+    onRelay(p, (src, m) => { if (ch && ch.rid === src) ch.recv(m); });
+    p.on("error", e => { if (p !== peer || !ch || !aboutPeer(e, ch.rid)) return; slot == null ? failed(e) : lost(); });
+    return p;
+  }, e => { peerP = null; throw e; });
 }
+async function connect() {
+  clearTimeout(retryT); clearTimeout(waitT);
+  if (code.length !== 4) { show("code"); $("code-in").value = code; return; }
+  const title = tries ? "Reconnexion…" : "Connexion…", rid = ID_PREFIX + "pad-" + code;
+  const linked = ch?.rid === rid && slot != null;
+  if (!linked) connecting(title, "Connexion au serveur…");
+  let p;
+  try { p = await getPeer(); } catch (e) { return linked ? lost() : failed(e); }
+  if (linked && ch?.peer === p) return hello(); // toujours relié : on se signale juste
+  ch?.close(); slot = null;
+  const c = ch = new Chan(p, rid, { onMsg: m => { if (ch === c) onData(m); }, onDirect: linkMode });
+  connecting(title, "Recherche de ton écran (code " + code + ")…");
+  hello();
+  waitT = setTimeout(() => { if (ch === c && slot == null) failed({ type: "timeout" }); }, 12000);
+  try {
+    const dc = p.connect(rid, { reliable: true, serialization: "json", metadata: { id: devId } });
+    dc.on("open", () => { if (ch === c) c.attach(dc); else dc.close(); });
+    dc.on("error", () => { });
+  } catch { }
+}
+function hello() { helloAt = performance.now(); ch?.send({ t: "hello", id: devId, name: "Téléphone" }); }
 function failed(e) {
-  if (conn) { const c = conn; conn = null; try { c.close(); } catch { } }
+  clearTimeout(waitT); ch?.close(); ch = null; slot = null;
   const msg = e?.type === "peer-unavailable" || e?.type === "timeout"
     ? "Écran introuvable. Sur ton écran, clique sur « Manette » et vérifie le code."
     : netError(e);
@@ -47,21 +61,28 @@ function failed(e) {
 }
 // connexion coupée : on réessaie tout seul quelques fois
 function lost() {
+  ch?.close(); ch = null; slot = null;
   setBadge(false); releaseAll(false);
   if (++tries > 6) return failed({ message: "La connexion avec l'écran est perdue." });
   connecting("Reconnexion…", "La connexion avec l'écran a sauté, on la rétablit.");
-  retryT = setTimeout(connect, 1500);
+  clearTimeout(retryT); retryT = setTimeout(connect, 1500);
 }
 function setBadge(on) {
   $("badge").classList.toggle("on", on);
   $("badge").querySelector("b").textContent = on && slot != null ? "Joueur " + (slot + 1) : "Manette";
   body.classList.toggle("p1", slot === 1);
+  linkMode();
 }
-function send(m) { if (conn?.open) try { conn.send(m); } catch { } }
+function linkMode() {
+  const el = $("m-link"); if (!el) return;
+  el.textContent = !ch || slot == null ? "" : ch.direct ? "⚡ Liaison directe avec l'écran" : "📡 Liaison par le serveur de connexion";
+}
+function send(m) { if (ch && slot != null) ch.send(m); }
 
 // ---------- messages de l'écran ----------
 function onData(m) {
-  if (m.t === "hi") { slot = m.slot; setBadge(true); buzz(40); render(); }
+  if (m.t === "hi") { clearTimeout(waitT); tries = 0; if (slot !== m.slot) { slot = m.slot; buzz(40); } setBadge(true); render(); }
+  else if (m.t === "who") hello();
   else if (m.t === "full") { tries = 99; failed({ message: "Déjà deux manettes sur cet écran." }); }
   else if (m.t === "st") { const prev = st; st = m; lastSt = performance.now(); render(prev); }
 }
@@ -123,7 +144,13 @@ document.querySelectorAll("[data-a]").forEach(btn => btn.addEventListener("click
   if (a === "again" || a === "quick" || a === "daily" || a === "duel") { btn.disabled = true; setTimeout(() => btn.disabled = false, 1500); }
 }));
 document.addEventListener("contextmenu", e => e.preventDefault());
-document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); else if (!conn && code.length === 4) { tries = 0; connect(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return releaseAll();
+  if (body.dataset.screen === "code" || (!ch && !$("c-actions").hidden)) return; // en attente du joueur
+  if (ch) ch.seen = performance.now();
+  tries = 0; connect();
+});
+addEventListener("pagehide", () => { releaseAll(); send({ t: "bye" }); });
 
 // écran allumé et plein écran (Android) dès le premier appui
 let lock = null, full = false;
@@ -142,10 +169,18 @@ $("code-form").addEventListener("submit", e => {
 });
 $("code-in").addEventListener("input", e => e.target.value = cleanCode(e.target.value).slice(0, 4));
 $("c-retry").onclick = () => { tries = 0; connect(); };
-$("c-change").onclick = () => { code = ""; if (conn) { const c = conn; conn = null; try { c.close(); } catch { } } show("code"); $("code-in").value = ""; $("code-in").focus(); };
+$("c-change").onclick = () => { code = ""; clearTimeout(waitT); clearTimeout(retryT); ch?.close(); ch = null; slot = null; show("code"); $("code-in").value = ""; $("code-in").focus(); };
 addEventListener("hashchange", () => { const c = cleanCode(location.hash.slice(1)).slice(0, 4); if (c.length === 4 && c !== code) { code = c; tries = 0; connect(); } });
 
-// l'écran ne donne plus de nouvelles : on le signale
-setInterval(() => { if (conn?.open && slot != null && lastSt && performance.now() - lastSt > 4000 && body.dataset.screen === "pad") { const m = $("s-msg"); m.textContent = "Écran en veille ?"; m.className = "big-msg show small"; } }, 1000);
+// signe de vie toutes les 1,5 s ; l'écran ne donne plus de nouvelles : on le signale, puis on se reconnecte
+setInterval(() => {
+  if (!ch) return;
+  const t = performance.now(), quiet = t - ch.seen;
+  if (slot == null) { if (t - helloAt > 3000) hello(); return; } // pas encore de réponse : on redit bonjour
+  ch.ping();
+  if (lastSt && t - lastSt > 4000 && body.dataset.screen === "pad") { const m = $("s-msg"); m.textContent = "Écran en veille ?"; m.className = "big-msg show small"; }
+  if (quiet > 20000) lost();
+  else if (quiet > 6000 && t - helloAt > 3000) hello();
+}, 1000);
 
 connect();

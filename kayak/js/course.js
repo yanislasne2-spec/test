@@ -1,5 +1,5 @@
 // Géométrie d'une rivière : tracé lissé, largeur, courant, rapides, rochers, portes, hauteurs.
-import { PRESETS, todayStr } from "./data.js?v=10";
+import { PRESETS, todayStr } from "./data.js?v=11";
 
 export function rng(seed) {
   let a = seed >>> 0;

@@ -1,11 +1,11 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=10";
-import { setupRenderer, makeEnv } from "./gfx.js?v=10";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=10";
-import { HULLS, RIVALS, fmt } from "./data.js?v=10";
-import { Fauna } from "./life.js?v=10";
-import { Powers, POWERS } from "./powers.js?v=10";
-import { PADS, PARTNER } from "./net.js?v=10";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=11";
+import { setupRenderer, makeEnv } from "./gfx.js?v=11";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=11";
+import { HULLS, RIVALS, fmt } from "./data.js?v=11";
+import { Fauna } from "./life.js?v=11";
+import { Powers, POWERS } from "./powers.js?v=11";
+import { PADS, PARTNER } from "./net.js?v=11";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -748,7 +748,7 @@ export class Race {
     this.views.forEach(v => this.updateCam(v, dt, this.t === dt));
     this.render();
     if (!this.demo) this.updateHud(dt);
-    if (this.role === "host" && this.net) { this.netT += dt; if (this.netT >= .05) { this.netT = 0; this.net.send(this.snapshot()); } }
+    if (this.role === "host" && this.net) { this.netT += dt; if (this.netT >= (this.net.direct ? .05 : .1)) { this.netT = 0; this.net.send(this.snapshot()); } }
   }
   // annonces du départ (identiques chez l'hôte et chez l'invité)
   announce() {
@@ -762,7 +762,7 @@ export class Race {
   }
 
   // ---------- Duo en ligne ----------
-  // hôte → invité, 20 fois par seconde : position et état de tous les bateaux, et des deux pagayeurs du tandem
+  // hôte → invité, 20 fois par seconde (10 quand ça passe par le relais) : position et état de tous les bateaux, et des deux pagayeurs du tandem
   snapshot() {
     const r2 = v => Math.round((v || 0) * 100) / 100, r3 = v => Math.round((v || 0) * 1000) / 1000, pb = this.players[0];
     return {

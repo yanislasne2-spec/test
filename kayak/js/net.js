@@ -1,6 +1,7 @@
-// Liaisons pair-à-pair (WebRTC via PeerJS) : la manette téléphone et le Duo en ligne.
-// Pas de serveur de jeu : un serveur public met seulement les deux appareils en relation,
-// ensuite tout passe directement d'un appareil à l'autre.
+// Liaisons entre appareils : la manette téléphone et le Duo en ligne.
+// Un serveur public (PeerJS) met les appareils en relation. On tente ensuite une liaison directe
+// (WebRTC, la plus rapide), mais beaucoup de réseaux la bloquent (4G, certaines box, Wi-Fi public…) :
+// dans ce cas les messages passent par ce même serveur de connexion. Ça marche partout.
 export const ID_PREFIX = "kayakeaubeme-v1-";
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sans 0/O ni 1/I : facile à recopier
 export const newCode = (n = 5) => Array.from(crypto.getRandomValues(new Uint8Array(n)), v => ALPHA[v % ALPHA.length]).join("");
@@ -33,6 +34,7 @@ const ERRORS = {
   "socket-error": "Impossible de joindre le serveur de connexion. Vérifie ta connexion Internet.",
   "browser-incompatible": "Ton navigateur ne gère pas les connexions directes (WebRTC).",
   "unavailable-id": "Ce code est déjà pris.",
+  "full": "Cette partie est déjà complète.",
 };
 export const netError = e => ERRORS[e?.type] || String(e?.message || e || "erreur de connexion");
 
@@ -40,8 +42,9 @@ export function openPeer(id) {
   return loadPeer().then(Peer => new Promise((ok, ko) => {
     const p = id ? new Peer(id, peerOptions()) : new Peer(peerOptions());
     const to = setTimeout(() => { p.destroy(); ko(Object.assign(new Error("Le serveur de connexion ne répond pas."), { type: "server-error" })); }, 15000);
-    p.once("open", () => { clearTimeout(to); ok(p); });
-    p.once("error", e => { clearTimeout(to); p.destroy(); ko(e); });
+    const fail = e => { clearTimeout(to); p.destroy(); ko(e); };
+    p.once("open", () => { clearTimeout(to); p.off("error", fail); p.on("error", () => { }); ok(p); });
+    p.once("error", fail);
   }));
 }
 async function openWithCode(kind, n) {
@@ -56,87 +59,195 @@ export function keepAlive(peer) {
   peer.on("disconnected", () => { setTimeout(() => { if (!peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch { } }, 1500); });
 }
 
+// ---------- relais par le serveur de connexion ----------
+// Le serveur PeerJS transmet tels quels les messages de signalisation d'un appareil à l'autre.
+// On y glisse nos propres messages (marqués kr) : PeerJS les ignore, nous on les lit au passage.
+const RELAY = "CANDIDATE";
+export function relaySend(peer, dst, m) { try { if (peer && !peer.destroyed) peer.socket.send({ type: RELAY, dst, payload: { kr: 1, m } }); } catch { } }
+export function onRelay(peer, fn) {
+  peer.socket.on("message", d => { if (d && d.type === RELAY && d.src && d.payload?.kr && d.payload.m && typeof d.payload.m === "object") fn(d.src, d.payload.m); });
+}
+// l'erreur « appareil introuvable » concerne-t-elle cet appareil ?
+export const aboutPeer = (e, id) => e?.type === "peer-unavailable" && String(e.message || "").includes(id);
+
+const now = () => performance.now();
+const STALE = new Set(["st", "s"]); // états complets : un vieux message arrivé en retard est jeté
+// Canal vers un autre appareil : liaison directe si elle est ouverte, sinon le relais.
+// Chaque message est numéroté (q) : en passant d'un chemin à l'autre, rien ne se mélange.
+export class Chan {
+  constructor(peer, rid, h = {}) { this.peer = peer; this.rid = rid; this.h = h; this.dc = null; this.q = 0; this.rq = 0; this.seen = now(); this.sentAt = 0; }
+  attach(dc) {
+    if (this.dc && this.dc !== dc) try { this.dc.close(); } catch { }
+    this.dc = dc;
+    dc.on("data", m => { if (this.dc === dc && m && typeof m === "object") this.recv(m); });
+    dc.on("close", () => { if (this.dc === dc) { this.dc = null; this.h.onDirect?.(false); } });
+    dc.on("error", () => { });
+    this.h.onDirect?.(true);
+  }
+  get direct() { return !!this.dc?.open; }
+  recv(m) {
+    this.seen = now();
+    if (m.t === "p") return;
+    if (m.t === "hi") this.rq = m.q || 0; // nouvelle session : on repart de son numéro
+    else if (STALE.has(m.t) && m.q != null && m.q <= this.rq) return;
+    if (m.q > this.rq) this.rq = m.q;
+    this.h.onMsg?.(m);
+  }
+  send(m) {
+    m = { ...m, q: ++this.q }; this.sentAt = now();
+    if (this.dc?.open) try { this.dc.send(m); return; } catch { }
+    relaySend(this.peer, this.rid, m);
+  }
+  ping() { if (now() - this.sentAt > 1500) this.send({ t: "p" }); }
+  close() { const dc = this.dc; this.dc = null; this.h = {}; try { dc?.close(); } catch { } }
+}
+const refuse = c => { try { c.send({ t: "full" }); } catch { } setTimeout(() => { try { c.close(); } catch { } }, 300); };
+
 // ---------- entrées venues d'ailleurs ----------
 // état des boutons + appuis brefs : un tap entre deux images n'est jamais perdu
 export const KEYS = ["sl", "sr", "fwd", "back", "sprint", "hit", "pow"];
 export class RemoteInput {
-  constructor() { this.s = {}; this.tap = {}; }
-  set(k, v) { if (!KEYS.includes(k)) return; v = v ? 1 : 0; if (v && !this.s[k]) this.tap[k] = 1; this.s[k] = v; }
+  constructor() { this.clear(); }
+  // q : numéro du message, pour ignorer un appui arrivé après son relâchement
+  set(k, v, q) {
+    if (!KEYS.includes(k)) return;
+    if (q != null) { if (q < (this.q[k] || 0)) return; this.q[k] = q; }
+    v = v ? 1 : 0; if (v && !this.s[k]) this.tap[k] = 1; this.s[k] = v;
+  }
   read() { const o = {}; for (const k of KEYS) o[k] = (this.s[k] || this.tap[k]) ? 1 : 0; this.tap = {}; return o; }
-  clear() { this.s = {}; this.tap = {}; }
+  clear() { this.s = {}; this.tap = {}; this.q = {}; }
 }
 export const PADS = [new RemoteInput(), new RemoteInput()]; // manettes téléphone : joueur 1, joueur 2
 export const PARTNER = new RemoteInput();                    // le coéquipier du Duo en ligne
 
 // ---------- manettes téléphone (côté écran) ----------
+// Le téléphone dit bonjour par le relais (instantané), et tente en même temps la liaison directe.
 export class PadHub {
-  constructor(h = {}) { this.h = h; this.conns = []; this.peer = null; this.code = null; }
+  constructor(h = {}) { this.h = h; this.conns = []; this.peer = null; this.code = null; this.iv = 0; }
   async start() {
     if (this.peer && !this.peer.destroyed) return this.code;
     const { peer, code } = await openWithCode("pad", 4);
     this.peer = peer; this.code = code; keepAlive(peer);
-    peer.on("connection", c => this.accept(c));
+    peer.on("connection", c => c.on("open", () => {
+      const e = this.find(c.peer) || this.join(c.peer, String(c.metadata?.id || ""));
+      if (e) e.ch.attach(c); else refuse(c);
+    }));
+    onRelay(peer, (src, m) => this.relayed(src, m));
+    clearInterval(this.iv); this.iv = setInterval(() => this.sweep(), 1000);
     return code;
   }
   url() { return new URL("manette.html" + peerQuery() + "#" + this.code, location.href).href; }
-  accept(c) {
-    c.on("open", () => {
-      // un téléphone qui se reconnecte reprend sa place ; sinon, première place libre
-      const prev = this.conns.find(x => x.id === c.metadata?.id);
-      if (prev) { try { prev.c.close(); } catch { } this.conns = this.conns.filter(x => x !== prev); }
-      const used = new Set(this.conns.map(x => x.slot));
-      const slot = prev ? prev.slot : [0, 1].find(s => !used.has(s));
-      if (slot == null) { c.send({ t: "full" }); setTimeout(() => c.close(), 300); return; }
-      const e = { c, slot, id: c.metadata?.id, name: "" };
-      this.conns.push(e);
-      c.send({ t: "hi", slot });
-      this.h.onChange?.();
-      c.on("data", m => this.onData(e, m));
-      c.on("close", () => { PADS[slot].clear(); this.conns = this.conns.filter(x => x !== e); this.h.onChange?.(); });
-    });
+  find(rid) { return this.conns.find(e => e.rid === rid); }
+  // un téléphone qui revient reprend sa place ; sinon, première place libre
+  join(rid, id) {
+    const prev = id && this.conns.find(x => x.id === id);
+    if (prev) this.drop(prev, true);
+    const used = new Set(this.conns.map(x => x.slot));
+    const slot = prev ? prev.slot : [0, 1].find(s => !used.has(s));
+    if (slot == null) { relaySend(this.peer, rid, { t: "full" }); return null; }
+    const e = { rid, id, slot, name: "", ch: null };
+    e.ch = new Chan(this.peer, rid, { onMsg: m => this.onData(e, m), onDirect: () => this.h.onChange?.() });
+    this.conns.push(e); PADS[slot].clear();
+    e.ch.send({ t: "hi", slot });
+    this.h.onChange?.();
+    return e;
+  }
+  relayed(src, m) {
+    let e = this.find(src);
+    if (m.t === "hello") { if (e) e.ch.send({ t: "hi", slot: e.slot }); else e = this.join(src, String(m.id || "")); }
+    if (e) e.ch.recv(m);
+    else if (m.t !== "hello" && m.t !== "bye") relaySend(this.peer, src, { t: "who" }); // je ne te connais plus : redis bonjour
   }
   onData(e, m) {
-    if (!m || typeof m !== "object") return;
-    if (m.t === "k") PADS[e.slot].set(m.k, m.v);
+    if (m.t === "k") PADS[e.slot].set(m.k, m.v, m.q);
     else if (m.t === "a") this.h.onAction?.(String(m.a), e.slot);
-    else if (m.t === "name") { e.name = String(m.name || "").slice(0, 18); this.h.onChange?.(); }
+    else if (m.t === "bye") this.drop(e);
+    else if ((m.t === "name" || m.t === "hello") && m.name) { e.name = String(m.name).slice(0, 18); this.h.onChange?.(); }
   }
-  send(slot, m) { for (const e of this.conns) if (e.slot === slot && e.c.open) e.c.send(m); }
+  // un téléphone silencieux depuis 10 s est parti (écran verrouillé, onglet fermé…)
+  sweep() { const t = now(); for (const e of [...this.conns]) if (t - e.ch.seen > 10000) this.drop(e); else e.ch.ping(); }
+  drop(e, quiet) {
+    if (!this.conns.includes(e)) return;
+    e.ch.close(); PADS[e.slot].clear(); this.conns = this.conns.filter(x => x !== e);
+    if (!quiet) this.h.onChange?.();
+  }
+  send(slot, m) { for (const e of this.conns) if (e.slot === slot) e.ch.send(m); }
   get count() { return this.conns.length; }
-  stop() { this.conns.forEach(e => e.c.close()); this.conns = []; PADS.forEach(p => p.clear()); this.peer?.destroy(); this.peer = null; }
+  stop() { clearInterval(this.iv); this.conns.forEach(e => e.ch.close()); this.conns = []; PADS.forEach(p => p.clear()); this.peer?.destroy(); this.peer = null; }
 }
 
 // ---------- Duo en ligne : une liaison entre deux PC ----------
 export class DuoLink {
-  constructor(h = {}) { this.h = h; this.peer = null; this.conn = null; this.code = null; this.role = null; }
+  constructor(h = {}) { this.h = h; this.peer = null; this.ch = null; this.live = false; this.code = null; this.role = null; this.iv = 0; this.wait = null; this.buf = []; }
   async host() {
     const { peer, code } = await openWithCode("duo", 5);
     this.peer = peer; this.code = code; this.role = "host"; keepAlive(peer);
-    peer.on("connection", c => {
-      if (this.conn?.open) { c.on("open", () => { c.send({ t: "full" }); setTimeout(() => c.close(), 300); }); return; }
-      c.on("open", () => this.bind(c));
+    peer.on("connection", c => c.on("open", () => {
+      if (this.ch?.rid === c.peer) this.ch.attach(c);
+      else if (this.ch) refuse(c);
+      else this.welcome(c.peer, c);
+    }));
+    onRelay(peer, (src, m) => {
+      if (this.ch?.rid === src) { if (m.t === "join") this.ch.send({ t: "welcome" }); else this.ch.recv(m); }
+      else if (m.t === "join") this.ch ? relaySend(peer, src, { t: "full" }) : this.welcome(src);
     });
+    peer.on("error", e => { if (this.ch && aboutPeer(e, this.ch.rid)) this.dead(); });
+    this.watch();
     return code;
   }
-  async join(code) {
-    this.peer = await openPeer(null); this.role = "guest"; this.code = code; keepAlive(this.peer);
-    const c = this.peer.connect(ID_PREFIX + "duo-" + code, { reliable: true, serialization: "json" });
-    await new Promise((ok, ko) => {
-      const to = setTimeout(() => ko(Object.assign(new Error("Partie introuvable : vérifie le code."), { type: "peer-unavailable" })), 15000);
-      c.once("open", () => { clearTimeout(to); ok(); });
-      this.peer.once("error", e => { clearTimeout(to); ko(e); });
-    });
-    this.bind(c);
-  }
-  url() { return new URL(location.pathname + peerQuery() + "#duo=" + this.code, location.href).href; }
-  bind(c) {
-    this.conn = c;
-    c.on("data", m => { if (m && typeof m === "object") this.h.onData?.(m); });
-    c.on("close", () => { if (this.conn === c) { this.conn = null; PARTNER.clear(); this.h.onClose?.(); } });
-    c.on("error", () => { });
+  welcome(rid, dc) {
+    this.ch = new Chan(this.peer, rid, { onMsg: m => this.got(m) });
+    if (dc) this.ch.attach(dc);
+    this.live = true; this.ch.send({ t: "welcome" });
     this.h.onOpen?.();
   }
-  get open() { return !!this.conn?.open; }
-  send(m) { if (this.conn?.open) try { this.conn.send(m); } catch { } }
-  close() { const c = this.conn; this.conn = null; this.h = {}; try { c?.close(); } catch { } this.peer?.destroy(); this.peer = null; PARTNER.clear(); }
+  async join(code) {
+    const peer = this.peer = await openPeer(null); this.role = "guest"; this.code = code; keepAlive(peer);
+    const rid = ID_PREFIX + "duo-" + code, ch = this.ch = new Chan(peer, rid, { onMsg: m => this.got(m) });
+    onRelay(peer, (src, m) => { if (src === rid && this.ch === ch) ch.recv(m); });
+    peer.on("error", e => { if (aboutPeer(e, rid)) this.wait ? this.wait(e) : this.dead(); });
+    await new Promise((ok, ko) => {
+      const knock = () => ch.send({ t: "join" });
+      const iv = setInterval(knock, 2000);
+      const to = setTimeout(() => this.wait?.(Object.assign(new Error("Partie introuvable : vérifie le code."), { type: "peer-unavailable" })), 15000);
+      this.wait = e => { clearInterval(iv); clearTimeout(to); this.wait = null; e ? ko(e) : ok(); };
+      knock(); this.tryDirect(rid);
+    });
+    this.live = true; this.watch(); this.h.onOpen?.();
+    const b = this.buf; this.buf = []; b.forEach(m => this.h.onData?.(m));
+  }
+  // liaison directe tentée en parallèle : si elle s'ouvre, elle prend le relais du relais
+  tryDirect(rid) {
+    try {
+      const dc = this.peer.connect(rid, { reliable: true, serialization: "json" });
+      dc.on("open", () => { if (this.ch?.rid === rid) this.ch.attach(dc); else dc.close(); });
+      dc.on("error", () => { });
+    } catch { }
+  }
+  got(m) {
+    if (m.t === "welcome") return this.wait?.();
+    if (m.t === "full") return this.wait?.(Object.assign(new Error("Cette partie est déjà complète."), { type: "full" }));
+    if (m.t === "join") return;
+    if (this.wait) { this.buf.push(m); return; }
+    this.h.onData?.(m);
+  }
+  // l'autre PC ne répond plus (onglet fermé, réseau coupé) : fin du duo
+  watch() {
+    clearInterval(this.iv);
+    this.iv = setInterval(() => { const c = this.ch; if (!c || !this.live) return; if (now() - c.seen > 12000) this.dead(); else c.ping(); }, 1000);
+  }
+  dead() {
+    if (!this.ch || !this.live) return;
+    const c = this.ch; this.ch = null; this.live = false; c.close(); PARTNER.clear();
+    this.h.onClose?.();
+  }
+  url() { return new URL(location.pathname + peerQuery() + "#duo=" + this.code, location.href).href; }
+  get open() { return this.live && !!this.ch; }
+  get direct() { return !!this.ch?.direct; }
+  send(m) { if (this.live) this.ch?.send(m); }
+  close() {
+    clearInterval(this.iv); this.wait?.(new Error("annulé"));
+    const c = this.ch; this.ch = null; this.live = false; this.h = {}; c?.close();
+    this.peer?.destroy(); this.peer = null; PARTNER.clear();
+  }
 }

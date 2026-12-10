@@ -42,6 +42,8 @@ body[data-screen="pad"] .scr-pad{display:grid}
 .row{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
 .menu{display:grid;gap:.65rem;margin-top:.3rem}
 .hint{font-size:.85rem}
+.hint.link{margin-top:.2rem;font-size:.72rem;opacity:.7}
+.hint.link:empty{display:none}
 
 /* boutons (comme dans le jeu) */
 .btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:5px;padding:.78em 1.3em .72em;background:linear-gradient(180deg,#FFE96B 0%,#FFD23D 48%,#FFB300 100%);color:#1a1238;font:italic 900 1.1rem/1 var(--display);letter-spacing:.05em;text-transform:uppercase;transform:skewX(var(--skew));box-shadow:inset 0 -4px 0 rgba(140,80,0,.45),inset 0 2px 0 rgba(255,255,255,.65),0 10px 24px -10px rgba(255,179,0,.8);touch-action:manipulation}
