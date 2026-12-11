@@ -1,7 +1,8 @@
 // Bateaux et kayakistes détaillés : coque vernie paramétrique, accastillage, pagaie en cuillère,
 // pagayeur articulé (épaules, coudes, mains sur le manche), casque, lunettes, gilet et dossard.
-import { THREE, M4, merge, paint, numberTex, textTex, blobShadow } from "./gfx.js?v=13";
-import { HULLS } from "./data.js?v=13";
+import { THREE, M4, merge, paint, numberTex, textTex, blobShadow } from "./gfx.js?v=14";
+import { HULLS } from "./data.js?v=14";
+import { hullCanvas } from "./skins.js?v=14";
 
 const V3 = THREE.Vector3, PI = Math.PI;
 const SKIN = ["#f3cdb0", "#e3b08a", "#c28a62", "#8d5a3b", "#5e3b28"];
@@ -10,6 +11,15 @@ const LENS = ["#ff7a1a", "#2bd4c4", "#8a5cf6", "#ffd23d", "#3bd67f", "#ff4d8d"];
 const SHIRT = ["#1d2730", "#262b33", "#0f3a4a", "#3a1f2b", "#22303a", "#2b2140"];
 const TANDEM_Z = .95; // position des deux cockpits du tandem (avant / arrière)
 const hashOf = s => { let h = 7; for (const ch of String(s ?? "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+
+// texture de coque partagée entre bateaux identiques (motif + couleurs)
+const texCache = new Map();
+function hullTex(cfg) {
+  const cv = hullCanvas(cfg);
+  let t = texCache.get(cv);
+  if (!t) { t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; texCache.set(cv, t); if (texCache.size > 40) texCache.delete(texCache.keys().next().value); }
+  return t;
+}
 
 // ---------- coque paramétrique ----------
 // zn : -1 (poupe) → 1 (proue) ; th : 0 = milieu du pont, π/2 = flanc gauche (+x), π = quille.
@@ -42,12 +52,15 @@ function hullGeometry(F, colors, o = {}) {
   const ring = [];
   for (const [a0, a1, c] of half) { const n = Math.max(1, Math.round((a1 - a0) / (PI / 22))); for (let k = 0; k <= n; k++) ring.push([a0 + (a1 - a0) * k / n, c]); }
   const full = ring.concat(ring.slice().reverse().map(([a, c]) => [2 * PI - a, c]));
-  const R = full.length, pos = [], cols = [], idx = [], v = new V3(), cc = new THREE.Color();
+  const R = full.length, pos = [], cols = [], uvs = [], idx = [], v = new V3(), cc = new THREE.Color();
   for (let i = 0; i <= NZ; i++) {
     const t = -1 + 2 * i / NZ, zn = Math.sin(t * PI / 2);
     for (const [th, c] of full) {
       F.at(zn, th, v); pos.push(v.x, v.y, v.z);
-      cc.set(c);
+      // avec un skin, la texture peinte porte les couleurs (u : poupe → proue, v : pont → quille, flancs en miroir)
+      const ta = Math.min(th, 2 * PI - th); // le flanc visible (juste sous le bordé) occupe l'essentiel de la zone « coque » de la texture
+      uvs.push((zn + 1) / 2, 1 - (ta <= H ? ta / PI : .5 + .5 * Math.sqrt((ta - H) / H)));
+      cc.set(o.textured ? "#ffffff" : c);
       if (o.padZone && Math.cos(th) > .25 && zn > -.78 && zn < .1) cc.set(colors.pad); // tapis antidérapant (paddle)
       if (o.gold) cc.multiplyScalar(.9 + .1 * Math.sin(zn * 9));
       cols.push(cc.r, cc.g, cc.b);
@@ -55,7 +68,7 @@ function hullGeometry(F, colors, o = {}) {
   }
   for (let i = 0; i < NZ; i++) for (let j = 0; j < R - 1; j++) { const a = i * R + j, b = a + R; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
   g.computeVertexNormals(); return g;
 }
 
@@ -106,7 +119,7 @@ export function makeBoat(cfg, opts = {}) {
   const grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
 
   // matériaux (le fantôme est translucide et plat)
-  const G = (o = {}) => new THREE.MeshBasicMaterial({ color: o.color ?? "#fff", vertexColors: !!o.vertexColors, transparent: true, opacity: .32, depthWrite: false, side: o.side || THREE.FrontSide });
+  const G = (o = {}) => new THREE.MeshBasicMaterial({ color: o.color ?? "#fff", map: o.map || null, vertexColors: !!o.vertexColors, transparent: true, opacity: .32, depthWrite: false, side: o.side || THREE.FrontSide });
   const vc = (o = {}) => ghost ? G({ vertexColors: true, ...o }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0, ...o });
   const gloss = (o = {}) => ghost ? G({ vertexColors: true, ...o }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: gold ? .22 : .34, metalness: gold ? .85 : 0, clearcoat: 1, clearcoatRoughness: .06, ...o });
   const solid = (c, o = {}) => ghost ? G({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: .55, ...o });
@@ -116,8 +129,8 @@ export function makeBoat(cfg, opts = {}) {
   // ---------- coques ----------
   const addHull = (len, wid, depth, o2 = {}) => {
     F = hullForm(len, wid, depth, o2);
-    const g = hullGeometry(F, { hull: C.hull, deck: C.deck, stripe: C.stripe, trim: gold ? "#8a6a10" : trim, pad: "#2b2f33" }, { stripeOn: cfg.stripe, padZone: o2.blunt, gold });
-    const m = new THREE.Mesh(g, gloss()); m.position.y = .05; body.add(m); return m;
+    const g = hullGeometry(F, { hull: C.hull, deck: C.deck, stripe: C.stripe, trim: gold ? "#8a6a10" : trim, pad: "#2b2f33" }, { stripeOn: cfg.stripe, padZone: o2.blunt, gold, textured: true });
+    const m = new THREE.Mesh(g, gloss({ map: hullTex(cfg) })); m.position.y = .05; body.add(m); return m;
   };
   const deckParts = []; // accastillage fusionné
   const decal = (zn, side, w = .19, h = .14) => { // numéro de course sur les flancs du pont avant

@@ -29,12 +29,12 @@ export const HULL_ORDER = ["slalom", "descente", "canoe", "sitontop", "mer", "su
 export const PALETTE = ["#FF7A1A", "#F0553A", "#FFC83D", "#3BD67F", "#2BD4C4", "#2F7CF6", "#8A5CF6", "#FF5C9A", "#F4F1EA", "#1E2428", "#6B4A2E", "#9AA5A8"];
 
 export const COLOR_PARTS = [
-  ["hull", "Coque"], ["deck", "Pont"], ["stripe", "Bande"], ["vest", "Gilet"], ["helmet", "Casque"], ["paddle", "Pagaie"],
+  ["hull", "Coque"], ["deck", "Pont"], ["stripe", "Bande"], ["accent", "Motif"], ["accent2", "Motif 2"], ["vest", "Gilet"], ["helmet", "Casque"], ["paddle", "Pagaie"],
 ];
 
 export function defaultBoat(hull = "slalom") {
-  return { id: "b" + Date.now().toString(36), hull, name: "Mon kayak", num: "7", stripe: true,
-    colors: { hull: "#FF7A1A", deck: "#F4F1EA", stripe: "#1E2428", vest: "#FFC83D", helmet: "#F0553A", paddle: "#1E2428" } };
+  return { id: "b" + Date.now().toString(36), hull, name: "Mon kayak", num: "7", stripe: true, pattern: "uni",
+    colors: { hull: "#FF7A1A", deck: "#F4F1EA", stripe: "#1E2428", accent: "#FFC83D", accent2: "#1E2428", vest: "#FFC83D", helmet: "#F0553A", paddle: "#1E2428" } };
 }
 
 // Bateaux offerts au départ

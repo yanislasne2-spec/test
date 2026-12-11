@@ -1,11 +1,11 @@
 // Monde 3D : biomes, ciel nuageux, montagnes, terrain texturé, eau (ou lave) animée, végétation dense,
 // décor d'événement (arches gonflables, tribunes et public, drapeaux, ponton, stands) et vie (oiseaux).
-import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=13";
-import { rng, pointAtS } from "./course.js?v=13";
-import { hullProp } from "./boat3d.js?v=13";
+import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=14";
+import { rng, pointAtS } from "./course.js?v=14";
+import { hullProp } from "./boat3d.js?v=14";
 
 export { THREE, textTex };
-export { makeBoat } from "./boat3d.js?v=13";
+export { makeBoat } from "./boat3d.js?v=14";
 
 // ---------- biomes ----------
 export const BIOME_LOOKS = {
@@ -15,7 +15,7 @@ export const BIOME_LOOKS = {
     deep: "#0a3b44", shal: "#2f8a7e", foam: "#f2fbfb", lava: 0,
     bed: "#3a4a40", mud: "#5f5440", grass: "#4a8d2e", grass2: "#86b246", rock: "#7d8078", sand: "#bdac80", snow: "#f3f6f8",
     trees: [["pine", .45], ["fir", .2], ["broad", .25], ["birch", .1]], density: 1, mtnNear: "#4b6a4c", mtnFar: "#7d8f9c", snowLine: .55, clouds: "#ffffff", cloudN: 16, cloudAmt: .55,
-    spray: "#f3fbfb", rockCol: "#73797a", moss: "#557a35", tuft: ["#3f7a28", "#8fbf4a"], flowers: ["#ffffff", "#ffd23d", "#b78cf2", "#ff6a8a"], reeds: true, birds: "#2a2a2a",
+    spray: "#f3fbfb", rockCol: "#73797a", moss: "#557a35", tuft: ["#3f7a28", "#8fbf4a"], flowers: ["#ffffff", "#ffd23d", "#b78cf2", "#ff6a8a"], reeds: true, birds: "#2a2a2a", mist: "#eef4f2", motes: "#ffe7a0",
   },
   lave: {
     skyTop: "#1a0907", skyHor: "#c4521f", sun: "#ffb27a", sunDir: [.3, .18, -.6], fog: "#5a2417", fogNear: 70, fogFar: 560,
@@ -23,13 +23,13 @@ export const BIOME_LOOKS = {
     deep: "#ff5a0a", shal: "#ffb21f", foam: "#fff0a0", lava: 1,
     bed: "#120c0a", mud: "#3a1c12", grass: "#2a2422", grass2: "#3b2e28", rock: "#4b3b35", sand: "#5a4a44", snow: "#4b3b35",
     trees: [["dead", 1]], density: .45, mtnNear: "#2a1c18", mtnFar: "#4a2a22", snowLine: 2, clouds: "#3a2a26", cloudN: 14, cloudAmt: .85,
-    spray: "#ffb347", rockCol: "#2e2624", moss: "#1a1210", volcano: true, embers: true, tuft: ["#2a1d18", "#4a2e22"], flowers: null, reeds: false, birds: null,
+    spray: "#ffb347", rockCol: "#2e2624", moss: "#1a1210", volcano: true, embers: true, tuft: ["#2a1d18", "#4a2e22"], flowers: null, reeds: false, birds: null, mist: "#7a3524",
   },
   tropical: {
     skyTop: "#1585e0", skyHor: "#c6f0f6", sun: "#fff6e0", sunDir: [-.35, .62, .4], fog: "#bfe9f0", fogNear: 180, fogFar: 1050,
     hemiSky: "#e8fbff", hemiGround: "#cdb47c", hemiI: 1.2, sunI: 2.8,
     deep: "#047f91", shal: "#3fe6cf", foam: "#ffffff", lava: 0,
-    bed: "#d9c690", mud: "#ead7a2", grass: "#2f8a35", grass2: "#66b43e", rock: "#8f8a78", sand: "#f2e1ab", snow: "#2f8a35",
+    bed: "#d9c690", mud: "#ead7a2", grass: "#2e8034", grass2: "#5ea83c", rock: "#8f8a78", sand: "#f2e1ab", snow: "#2f8a35",
     trees: [["palm", .62], ["broad", .2], ["bush", .18]], density: 1.1, mtnNear: "#2f6e3e", mtnFar: "#6aa38a", snowLine: 2, clouds: "#ffffff", cloudN: 18, cloudAmt: .45,
     spray: "#ffffff", rockCol: "#7a7466", moss: "#4c8a3a", beach: true, tuft: ["#3d8f2c", "#a3d65a"], flowers: ["#ff3d6e", "#ffd23d", "#ff8a1a", "#ffffff"], reeds: true, birds: "#f4f4f4",
   },
@@ -277,6 +277,7 @@ function bannerTex(txt, c) {
 
 // matériau Lambert « animé » : herbe au vent, public qui saute, oiseaux qui battent des ailes
 function liveMat(base, kind, timeU) {
+  base.customProgramCacheKey = () => "live-" + kind; // sinon three.js confond les variantes (même texte de fonction)
   base.onBeforeCompile = sh => {
     sh.uniforms.uTime = timeU;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -285,16 +286,54 @@ function liveMat(base, kind, timeU) {
   ${kind === "wind" ? "float sw=sin(uTime*1.6+ip.x*.35+ip.z*.27)*.6+sin(uTime*3.3+ip.x*.9)*.25; transformed.x+=position.y*position.y*.1*sw; transformed.z+=position.y*position.y*.07*sw;" : ""}
   ${kind === "crowd" ? "float ph=fract(sin(dot(floor(ip.xz*2.),vec2(12.9,78.2)))*437.5)*6.28; transformed.y+=max(0.,sin(uTime*(5.+ph*.4)+ph))*.16;" : ""}
   ${kind === "bird" ? "transformed.y+=sin(uTime*9.+float(gl_InstanceID)*1.7)*abs(position.x)*.7;" : ""}
-#endif`);
+  ${kind === "tree" ? "float sw=sin(uTime*.9+ip.x*.13+ip.z*.11)*.7+sin(uTime*2.1+ip.x*.5)*.3; transformed.x+=position.y*position.y*.0035*sw; transformed.z+=position.y*position.y*.0025*sw;" : ""}
+#endif
+  ${kind === "tree" ? "vLY=position.y; vLR=length(position.xz);" : ""}`);
+    if (kind === "tree") {
+      sh.vertexShader = sh.vertexShader.replace("uniform float uTime;", "uniform float uTime; varying float vLY; varying float vLR;");
+      // occlusion : pied du tronc et cœur du feuillage plus sombres, bords du houppier éclairés par le ciel
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLY; varying float vLR;").replace("#include <color_fragment>", `#include <color_fragment>
+  diffuseColor.rgb*=mix(.5,1.,smoothstep(0.,2.2,vLY))*(.78+.3*smoothstep(.3,2.,vLR))*mix(1.,1.12,smoothstep(3.,8.,vLY));`);
+    }
   };
   return base;
 }
-const terrainHook = sh => {
-  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;");
-  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;\n" + NOISE).replace("#include <color_fragment>", `#include <color_fragment>
-  float dn=vn(vWP.xz*.32)*.42+vn(vWP.xz*1.45)*.32+vn(vWP.xz*5.1)*.26;
-  diffuseColor.rgb*=.72+.52*dn;
-  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,1.06,.78),smoothstep(.55,.8,vn(vWP.xz*.04))*.55);`);
+// terrain : détail multi-échelle (fade avec la distance), prairie sèche/grasse, roche stratifiée dans les pentes,
+// berge mouillée, rides de sable ; sur la lave, fissures incandescentes qui pulsent
+const terrainHook = (B, timeU, lite) => sh => {
+  sh.uniforms.uTime = timeU;
+  sh.uniforms.uRock = { value: col(B.rock) };
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float bank; varying vec3 vWP; varying vec3 vWN; varying float vBank;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normalize(mat3(modelMatrix)*objectNormal); vBank=bank;");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTime; uniform vec3 uRock; varying vec3 vWP; varying vec3 vWN; varying float vBank;\n" + NOISE)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+  vec3 base=diffuseColor.rgb;
+  float camD=length(vWP-cameraPosition), nearF=1.-smoothstep(30.,110.,camD);
+  float macro=${lite ? "vn(vWP.xz*.011)" : "fbm(vWP.xz*.011)"}, mid=vn(vWP.xz*.32)*.55+vn(vWP.xz*1.45)*.45;
+  float micro=${lite ? ".5" : "vn(vWP.xz*5.1)*.55+vn(vWP.xz*14.3)*.45"};
+  float flat_=smoothstep(.72,.9,vWN.y), land=smoothstep(${B.beach ? "6.5,9." : "2.,4."},vBank);
+  // prairie : plaques plus sèches et plus grasses, comme une vraie pelouse de montagne
+  base=mix(base,mix(base*vec3(.8,.98,.84),base*vec3(1.25,1.1,.66),smoothstep(.36,.68,macro)),land*flat_*${B.lava ? ".25" : ".85"});
+  // roche stratifiée dans les pentes
+  float slope=(1.-smoothstep(.5,.8,vWN.y))*smoothstep(1.2,3.,vBank);
+  float strata=${lite ? "1." : ".78+.22*sin(vWP.y*2.1+vn(vWP.xz*.12)*7.)+.12*(vn(vec2(vWP.x+vWP.z,vWP.y*4.)*.7)-.5)"};
+  base=mix(base,uRock*(.72+.5*vn(vWP.xz*.8+vWP.y*.35))*strata,slope*.92);
+  base*=.76+.42*mix(mid,micro,.4*nearF)+(micro-.5)*.18*nearF;
+  // berge mouillée, sombre et luisante
+  float wet=1.-smoothstep(0.,${B.beach ? "2.2" : "1.3"},vBank+(vn(vWP.xz*2.)-.5)*.5);
+  base*=1.-wet*${B.lava ? ".15" : ".36"};
+  ${B.beach ? "float beach=smoothstep(.5,2.,vBank)*(1.-smoothstep(6.,8.5,vBank)); base*=1.+beach*(.07*sin(dot(vWP.xz,vec2(.83,.55))*3.2+vn(vWP.xz*.45)*5.)-.02);" : ""}
+  diffuseColor.rgb=base;`);
+  if (B.lava) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  vec2 vp=vWP.xz*.26+vec2(vn(vWP.xz*.09),vn(vWP.xz*.09+9.))*1.6, vi=floor(vp), vf=fract(vp), cid=vi; float d1=8., d2=8.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)), o=vec2(h21(vi+g),h21(vi+g+17.3)), rr=g+o-vf; float d=dot(rr,rr); if(d<d1){d2=d1;d1=d;cid=vi+g;} else if(d<d2) d2=d; }
+  float edge=sqrt(d2)-sqrt(d1), ew=max(.05,fwidth(edge)*1.5);
+  float camL=length(vWP-cameraPosition), far_=1.-smoothstep(45.,170.,camL);
+  float heat=1.-smoothstep(.5,16.,vBank), patchy=smoothstep(.5,.75,vn(vWP.xz*.035+4.)), live=smoothstep(.2,.8,h21(cid+3.7));
+  float crack=(1.-smoothstep(0.,ew,edge))+(1.-smoothstep(0.,ew*4.,edge))*.25;
+  float pulse=.7+.3*sin(uTime*1.5+vWP.x*.21+vWP.z*.13);
+  totalEmissiveRadiance+=vec3(1.6,.38,.06)*crack*max(heat,patchy*.6)*mix(.12,1.,live)*pulse*(1.-slope*.75)*far_+vec3(.32,.07,.015)*exp(-max(vBank,0.)*.6);
+  diffuseColor.rgb*=1.-(1.-smoothstep(0.,ew*3.,edge))*.35*far_;`);
 };
 
 export function buildWorld(C, opts = {}) {
@@ -533,55 +572,66 @@ export function buildWorld(C, opts = {}) {
       c = tmp.copy(cGrass).lerp(cGrass2, .5 + .5 * nn);
       const slope = THREE.MathUtils.smoothstep(y - C.h[i], 10 + cliffs * 6, 26 + cliffs * 10);
       c.lerp(cRock, Math.min(1, slope * .3 + cliffs * .35));
-      if (y - hMin > 26 && B.snowLine < 1) c.lerp(cSnow, THREE.MathUtils.smoothstep(y - hMin, 26, 36));
+      if (y - hMin > 24 && B.snowLine < 1) { c.lerp(cRock, THREE.MathUtils.smoothstep(y - hMin, 24, 44) * .45); c.lerp(cSnow, THREE.MathUtils.smoothstep(y - hMin + nn * 4, 52, 62) * .9); }
       c.multiplyScalar(1 - aoAt(px, pz));
     }
     if (B.lava && t >= 0 && t < 2.4) c.lerp(cLava, (1 - t / 2.4) * .85);
     pos.setY(v, y); cols[v * 3] = c.r; cols[v * 3 + 1] = c.g; cols[v * 3 + 2] = c.b; tArr[v] = t;
   }
   tg.computeVertexNormals();
-  // la roche affleure là où c'est vraiment pentu (d'après la pente réelle du relief), l'herbe reste sur le plat
-  const nrm = tg.attributes.normal;
-  for (let v = 0; v < pos.count; v++) {
-    if (tArr[v] < 2) continue;
-    const st = 1 - THREE.MathUtils.smoothstep(nrm.getY(v), .6, .86); if (st <= 0) continue;
-    tmp.setRGB(cols[v * 3], cols[v * 3 + 1], cols[v * 3 + 2]).lerp(cRock, st * (.55 + .3 * (noise2(pos.getX(v) * 3.1, pos.getZ(v) * 3.1) * .5 + .5)));
-    cols[v * 3] = tmp.r; cols[v * 3 + 1] = tmp.g; cols[v * 3 + 2] = tmp.b;
-  }
   tg.setAttribute("color", new THREE.BufferAttribute(cols, 3));
-  const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true }); terrMat.onBeforeCompile = terrainHook;
+  tg.setAttribute("bank", new THREE.BufferAttribute(tArr, 1));
+  const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true }); terrMat.onBeforeCompile = terrainHook(B, timeU, opts.level === "basse"); terrMat.customProgramCacheKey = () => "terr-" + biomeOf(C.def) + (opts.level === "basse");
   const terrain = new THREE.Mesh(tg, terrMat); terrain.userData.noCast = true; scene.add(terrain);
   const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: col(B.grass).lerp(FOG, .15) }));
   far.position.set(cx, hFar - .4, cz); scene.add(far);
 
   // ---------- chaînes de montagnes ----------
   const R0 = Math.max(sizeX, sizeZ) / 2 + 120;
+  // montagnes : profil fractal avec crêtes et vallées, forêt sur les flancs bas, roche puis névés découpés en haut,
+  // ravines verticales dans le shader, perspective aérienne (elles se fondent dans le ciel avec la distance)
+  const mtnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
+  mtnMat.customProgramCacheKey = () => "mtn";
+  mtnMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;\n" + NOISE).replace("#include <color_fragment>", `#include <color_fragment>
+      float hz=(vWP.x*.7+vWP.z*.7);
+      float gul=fbm(vec2(hz*.045,vWP.y*.006))*.6+vn(vec2(hz*.16,vWP.y*.02))*.4;
+      diffuseColor.rgb*=.7+.55*gul;`);
+  };
   const ridge = (radius, depth, hMinM, hMaxM, colA, colB, seed, haze) => {
-    const rr2 = rng(seed), A = 260, Rn = 7, P = [], Cc = [], I = [];
-    const ph = Array.from({ length: 6 }, () => rr2() * 6.28);
-    const prof = a => { let v = 0; for (let k = 0; k < 6; k++) v += Math.sin(a * (k + 2) * 1.7 + ph[k]) / (k + 1.5); return .5 + .5 * Math.max(-1, Math.min(1, v * .9)); };
-    const cA = col(colA), cB = col(colB), cS = col(B.snow);
+    const rr2 = rng(seed), A = 320, Rn = 14, P = [], Cc = [], I = [];
+    const ph = Array.from({ length: 9 }, () => rr2() * 6.28);
+    const prof = a => { let v = 0; for (let k = 0; k < 6; k++) v += Math.sin(a * (k + 2) * 1.7 + ph[k]) / (k + 1.5); for (let k = 0; k < 3; k++) v += (1 - Math.abs(Math.sin(a * (k * 7 + 11) + ph[k + 6]))) * .22 / (k + 1); return .5 + .5 * Math.max(-1, Math.min(1, v * .8)); };
+    const cA = col(colA), cB = col(colB), cS = col(B.snow), cR = col(B.rock).lerp(cB, .35), cF = col(B.mtnNear).multiplyScalar(.75);
+    const H = [];
     for (let i = 0; i <= A; i++) {
       const a = i / A * Math.PI * 2, top = hMinM + (hMaxM - hMinM) * Math.pow(prof(a), 1.6);
       for (let j = 0; j <= Rn; j++) {
-        const f = j / Rn, prof2 = Math.sin(f * Math.PI), jit = (rr2() - .5) * 18 * prof2;
-        const y = hFar - 2 + top * Math.pow(prof2, .8) + jit * .5, R = radius + f * depth + jit;
-        P.push(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R);
-        const c = cA.clone().lerp(cB, f * .6 + rr2() * .15);
-        if (B.snowLine < 1 && y - hFar > top * B.snowLine + 25) c.lerp(cS, .92);
-        c.lerp(FOG, haze * (1 - Math.max(0, (y - hFar) / 400)) + (1 - prof2) * .15);
-        Cc.push(c.r, c.g, c.b);
-        if (i < A && j < Rn) { const a0 = i * (Rn + 1) + j, a1 = a0 + Rn + 1; I.push(a0, a1, a0 + 1, a1, a1 + 1, a0 + 1); }
+        const f = j / Rn, prof2 = Math.pow(Math.sin(f * Math.PI), .75 + .5 * f);
+        const jit = (rr2() - .5) * 10 * prof2, ridgeN = 1 - Math.abs(Math.sin(a * 23 + f * 9 + ph[2]) * Math.cos(a * 37 - f * 5 + ph[3]));
+        const y = hFar - 2 + top * prof2 * (.82 + .18 * ridgeN) + jit * .4, R = radius + f * depth + jit;
+        P.push(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R); H.push([y - hFar, top]);
       }
     }
+    for (let i = 0; i <= A; i++) for (let j = 0; j <= Rn; j++) {
+      const k = i * (Rn + 1) + j, [hy, top] = H[k], f = j / Rn, rel = hy / Math.max(1, top);
+      const c = cA.clone().lerp(cB, f * .5 + rr2() * .1);
+      if (!B.lava) c.lerp(cF, (1 - THREE.MathUtils.smoothstep(rel, .25, .55)) * .55); // forêt sur les flancs bas
+      c.lerp(cR, THREE.MathUtils.smoothstep(rel, .45, .8) * .6);
+      if (B.snowLine < 1) c.lerp(cS, THREE.MathUtils.smoothstep(hy + (rr2() - .5) * 14, top * B.snowLine + 18, top * B.snowLine + 30) * .95);
+      c.lerp(FOG, Math.min(.92, haze * (1 - Math.max(0, hy / 420)) + (1 - Math.sin(f * Math.PI)) * .12));
+      Cc.push(c.r, c.g, c.b);
+      if (i < A && j < Rn) { const a1 = k + Rn + 1; I.push(k, a1, k + 1, a1, a1 + 1, k + 1); }
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(Cc, 3)); g.setIndex(I); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; scene.add(m);
+    const m = new THREE.Mesh(g, mtnMat); m.frustumCulled = false; scene.add(m);
   };
   ridge(R0, 260, 30, 110, B.mtnNear, B.mtnFar, 5, .3);
   ridge(R0 + 420, 480, 120, 330, B.mtnFar, B.skyHor, 9, .55);
 
   // volcan
-  const fx = { embers: null, smoke: [], glow: null };
+  const fx = { embers: null, smoke: [], glow: null, mist: [], motes: null };
   if (B.volcano) {
     const a = -.7, R = R0 + 260, vx = cx + Math.cos(a) * R, vz = cz + Math.sin(a) * R;
     const vg = new THREE.CylinderGeometry(60, 340, 300, 32, 10, true), vp = vg.attributes.position, vr = rng(4);
@@ -660,7 +710,7 @@ export function buildWorld(C, opts = {}) {
   const pick = () => { let x = r(), acc = 0; for (const [t, w] of B.trees) { acc += w; if (x <= acc) return t; } return B.trees[0][0]; };
   const byType = {}; for (const s of spots) { let t = pick(); if (B.beach && s[2] < 25 && t !== "palm" && r() < .7) t = "palm"; (byType[t] ||= []).push(s); }
   const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), cTint = new THREE.Color();
-  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const treeMat = liveMat(new THREE.MeshLambertMaterial({ vertexColors: true }), "tree", timeU);
   for (const [type, list] of Object.entries(byType)) {
     chunked(TREE[type](), treeMat, list.map(([px, pz]) => {
       const s2 = .75 + r() * .75; pv.set(px, yAt(px, pz) - .15, pz); sv.set(s2, s2 * (.85 + r() * .35), s2);
@@ -782,6 +832,26 @@ export function buildWorld(C, opts = {}) {
     pts.frustumCulled = false; scene.add(pts); fx.embers = { pts, p, seeds, n };
   }
 
+  // brume qui traîne au ras de l'eau (forêt) / fumées basses (lave), en bancs le long de la rivière
+  const rich = opts.level !== "basse";
+  if (B.mist && rich) {
+    const mt = cloudTex(17), n = Math.min(70, Math.round(C.L / 22));
+    for (let k = 0; k < n; k++) {
+      const s0 = (k + r()) / n * C.L, p = pointAtS(C, s0, (r() - .5) * 2 * (C.w[0] + 6));
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: B.mist, transparent: true, opacity: (B.lava ? .32 : .2) + r() * .14, depthWrite: false, fog: true }));
+      const w = 22 + r() * 26; m.scale.set(w, w * (.16 + r() * .08), 1); m.position.set(p.x, p.h + 1.1 + r() * 1.6, p.z); m.renderOrder = 3;
+      scene.add(m); fx.mist.push([m, m.position.x, m.position.z, r() * 6.28, m.material.opacity]);
+    }
+  }
+  // pollen et poussières qui scintillent dans la lumière autour de la caméra
+  if (B.motes && rich) {
+    const n = 260, p = new Float32Array(n * 3), seeds = new Float32Array(n);
+    for (let k = 0; k < n; k++) { p[k * 3] = (r() - .5) * 70; p[k * 3 + 1] = r() * 9; p[k * 3 + 2] = (r() - .5) * 70; seeds[k] = r(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: col(B.motes).multiplyScalar(1.3), map: blobTex(), size: .07, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false; scene.add(pts); fx.motes = { pts, p, seeds, n };
+  }
+
   // couloirs (sprint)
   if (C.def.sprint) {
     const lanes = 5, lm = new THREE.MeshLambertMaterial({ color: "#ffd23d" }), lg = new THREE.SphereGeometry(.18, 8, 6);
@@ -850,6 +920,12 @@ export function buildWorld(C, opts = {}) {
         e.pts.position.set(Math.round(camP.x / 60) * 60, hMin - 1, Math.round(camP.z / 60) * 60);
         e.pts.geometry.attributes.position.needsUpdate = true;
       }
+      if (fx.motes && cam) {
+        const e = fx.motes, ox = Math.round(camP.x / 35) * 35, oz = Math.round(camP.z / 35) * 35;
+        for (let k = 0; k < e.n; k++) { const sd = e.seeds[k]; e.p[k * 3] += Math.sin(t * .4 + sd * 40) * .012; e.p[k * 3 + 1] += Math.sin(t * .7 + sd * 17) * .006 + .002; e.p[k * 3 + 2] += Math.cos(t * .33 + sd * 23) * .012; if (e.p[k * 3 + 1] > 9) e.p[k * 3 + 1] = 0; }
+        e.pts.position.set(ox, yAt(ox, oz), oz); e.pts.geometry.attributes.position.needsUpdate = true;
+      }
+      for (const [m, x, z, ph, o] of fx.mist) { m.position.x = x + Math.sin(t * .05 + ph) * 4; m.position.z = z + Math.cos(t * .04 + ph) * 4; m.material.rotation = Math.sin(t * .03 + ph) * .1; if (cam) { const d = Math.hypot(m.position.x - camP.x, m.position.z - camP.z); m.material.opacity = o * THREE.MathUtils.smoothstep(d, 14, 45); m.visible = d > 14; } }
       fx.smoke.forEach((sp2, k) => { sp2.position.x += Math.sin(t * .1 + k) * .05; sp2.material.rotation = Math.sin(t * .05 + k) * .2; });
       for (const l of live) if (l.kind === "flag") l.m.rotation.y = l.base + Math.sin(t * 1.3 + l.ph) * .35 + Math.sin(t * 3.1 + l.ph * 2) * .08;
       if (fx.birds && cam) {

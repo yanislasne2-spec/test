@@ -189,7 +189,7 @@ export class PadHub {
     else if ((m.t === "name" || m.t === "hello") && m.name) { e.name = String(m.name).slice(0, 18); this.h.onChange?.(); }
   }
   // un téléphone silencieux depuis 10 s est parti (écran verrouillé, onglet fermé…)
-  sweep() { const t = now(); for (const e of [...this.conns]) if (t - e.ch.seen > 10000) this.drop(e); else e.ch.ping(); }
+  sweep() { const t = now(), stall = t - (this.lastSweep || t); this.lastSweep = t; for (const e of [...this.conns]) { if (stall > 2500) e.ch.seen = Math.max(e.ch.seen, t - 1000); if (t - e.ch.seen > 10000) this.drop(e); else e.ch.ping(); } }
   drop(e, quiet) {
     if (!this.conns.includes(e)) return;
     e.ch.close(); PADS[e.slot].clear(); this.conns = this.conns.filter(x => x !== e);
@@ -258,7 +258,9 @@ export class DuoLink {
   // l'autre PC ne répond plus (onglet fermé, réseau coupé) : fin du duo
   watch() {
     clearInterval(this.iv);
-    this.iv = setInterval(() => { const c = this.ch; if (!c || !this.live) return; if (now() - c.seen > 12000) this.dead(); else c.ping(); }, 1000);
+    // si c'est nous qui étions figés (chargement d'une course, onglet en veille), on ne compte pas ce temps contre l'autre
+    let last = now();
+    this.iv = setInterval(() => { const c = this.ch, t = now(), stall = t - last; last = t; if (!c || !this.live) return; if (stall > 2500) c.seen = Math.max(c.seen, t - 1000); if (t - c.seen > 20000) this.dead(); else c.ping(); }, 1000);
   }
   dead() {
     if (!this.ch || !this.live) return;
