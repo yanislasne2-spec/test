@@ -1,6 +1,6 @@
 // Manette téléphone : se connecte à l'écran (code du QR code), envoie l'appui de chaque touche
 // et affiche l'état de la course (place, vitesse, rythme, super-pouvoir). Vibre quand ça cogne.
-import { openPeer, keepAlive, ID_PREFIX, cleanCode, netError, Chan, onRelay, aboutPeer } from "./net.js?v=13";
+import { openPeer, keepAlive, ID_PREFIX, cleanCode, netError, Chan, onRelay, aboutPeer } from "./net.js?v=14";
 
 const $ = id => document.getElementById(id);
 const body = document.body;

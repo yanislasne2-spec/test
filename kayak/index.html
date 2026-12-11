@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&family=Saira+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -42,6 +42,7 @@
   </nav>
   <div class="topright">
     <button class="padbtn" id="pad-btn" title="Manette téléphone : scanne le QR code" aria-label="Manette téléphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Manette</span><i></i></button>
+    <button class="musbtn" id="music-btn" title="Musique (activer / couper)" aria-label="Musique"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.6" fill="currentColor"/><circle cx="17.5" cy="16" r="2.6" fill="currentColor"/></svg></button>
     <button class="coins" id="coins-btn" title="Tes gouttes : gagne-les en course"><i class="drop"></i><b id="coins">0</b></button>
     <button class="burger" id="burger" aria-label="Menu">☰</button>
   </div>
@@ -230,12 +231,16 @@
 <!-- ============ ATELIER ============ -->
 <section class="screen" id="screen-atelier" hidden>
   <div class="wrap">
-    <div class="page-head"><a href="#garage" class="back">‹ Garage</a><h1>Atelier kayak</h1><p class="muted">Choisis une coque, peins-la, donne-lui un nom.</p></div>
+    <div class="page-head"><a href="#garage" class="back">‹ Garage</a><h1>Atelier kayak</h1><p class="muted">Choisis une coque, un skin, puis retouche chaque couleur.</p></div>
     <div class="builder">
       <div class="builder-view card"><div id="builder-3d"></div><div class="builder-stats" id="builder-stats"></div></div>
       <div class="builder-panel card">
         <h3>Coque</h3>
         <div class="hulls" id="hulls"></div>
+        <div class="skins-head"><h3>Skins <small id="skin-count"></small></h3><div class="seg" id="skin-filter"></div><button class="btn small ghost" id="skin-random">🎲 Surprise</button></div>
+        <div class="skins" id="skins"></div>
+        <h3>Motif <small class="muted">— chaque skin reste modifiable : change le motif et toutes ses couleurs</small></h3>
+        <div class="patterns" id="patterns"></div>
         <h3>Couleurs</h3>
         <div class="colors" id="colors"></div>
         <h3>Finitions</h3>
@@ -377,6 +382,9 @@
       <div class="gfx-set"><p class="eyebrow">Graphismes</p><div class="seg" id="p-gfx"></div>
         <p class="muted small" id="p-gfx-note"></p>
         <label class="chk"><input type="checkbox" id="p-fps"> Afficher les images par seconde</label></div>
+      <div class="gfx-set"><p class="eyebrow">Son</p>
+        <label class="vol">Musique <input type="range" min="0" max="1" step=".05" id="p-music"></label>
+        <label class="vol">Effets <input type="range" min="0" max="1" step=".05" id="p-sfx"></label></div>
     </div>
   </div>
   <div class="overlay" id="results" hidden><div class="panel wide" id="results-panel"></div></div>
@@ -385,6 +393,6 @@
 <div class="overlay modal" id="modal" hidden><div class="panel" id="modal-panel"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/app.js?v=13"></script>
+<script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>

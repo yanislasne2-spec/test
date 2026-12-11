@@ -1,14 +1,16 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=13";
-import { setupRenderer, makeEnv } from "./gfx.js?v=13";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=13";
-import { HULLS, RIVALS, fmt } from "./data.js?v=13";
-import { Fauna } from "./life.js?v=13";
-import { Powers, POWERS } from "./powers.js?v=13";
-import { PADS, PARTNER } from "./net.js?v=13";
-import { Post } from "./post.js?v=13";
-import { Wake } from "./wake.js?v=13";
-import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=13";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=14";
+import { setupRenderer, makeEnv } from "./gfx.js?v=14";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=14";
+import { HULLS, RIVALS, fmt } from "./data.js?v=14";
+import { Fauna } from "./life.js?v=14";
+import { Powers, POWERS } from "./powers.js?v=14";
+import { PADS, PARTNER } from "./net.js?v=14";
+import { Post } from "./post.js?v=14";
+import { Wake } from "./wake.js?v=14";
+import { SKINS } from "./skins.js?v=14";
+import { music, themeFor, audioPrefs, saveAudio } from "./music.js?v=14";
+import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=14";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -56,7 +58,8 @@ class Sound {
     const c = this.ctx, len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = last * 3.2; }
     this.noise = buf;
-    this.master = c.createGain(); this.master.gain.value = .6; this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = .6 * audioPrefs.sfx; this.master.connect(c.destination);
+    this.onPrefs = () => { this.master.gain.value = audioPrefs.mute ? 0 : .6 * audioPrefs.sfx; }; this.onPrefs(); document.addEventListener("audioprefs", this.onPrefs);
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
     this.riverF = c.createBiquadFilter(); this.riverF.type = "lowpass"; this.riverF.frequency.value = 700;
     this.riverG = c.createGain(); this.riverG.gain.value = .0;
@@ -77,7 +80,7 @@ class Sound {
   }
   thud() { this.splash(.5, 300); }
   resume() { this.ctx?.resume?.(); }
-  stop() { try { this.ctx?.close(); } catch { } }
+  stop() { document.removeEventListener("audioprefs", this.onPrefs); try { this.ctx?.close(); } catch { } }
 }
 
 // ---------- particules ----------
@@ -129,6 +132,7 @@ export class Race {
     this.renderer.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); if (!this.demo && !this.done && !this.dead) { this.dead = true; this.o.onError?.(new Error("contexte WebGL perdu (mémoire graphique saturée)")); } });
     this.spray = new Spray(this.scene);
     this.sound = this.demo ? null : new Sound();
+    if (!this.demo) music.play(themeFor(this.C.def.biome), { intro: true, intensity: .2 }); // la musique de course démarre avec le compte à rebours
     bindKeys();
     this.rand = rng(opts.seed || 12345);
     this.setupBoats();
@@ -147,7 +151,7 @@ export class Race {
       if (this.demo || this.done) return;
       if (e.code === "Escape" || e.code === "KeyP") { this.paused ? this.o.onResume?.() : this.o.onPause?.(); }
       if (e.code === "KeyC") this.views.forEach(v => this.cycleCam(v));
-      if (e.code === "KeyM" && this.sound) this.sound.master.gain.value = this.sound.master.gain.value ? 0 : .6;
+      if (e.code === "KeyM") saveAudio({ mute: !audioPrefs.mute });
     };
     addEventListener("keydown", this.onKey);
     this.padPrev = {};
@@ -178,6 +182,8 @@ export class Race {
         const [name, col] = names.splice(Math.floor(r() * names.length), 1)[0];
         const cfg = { hull: hulls[k % hulls.length], name, num: String(10 + k), stripe: r() < .5,
           colors: { hull: col, deck: r() < .5 ? "#F4F1EA" : col, stripe: "#1E2428", vest: ["#FFC83D", "#F0553A", "#2BD4C4", "#F4F1EA"][k % 4], helmet: ["#F4F1EA", "#1E2428", "#FF7A1A"][k % 3], paddle: "#1E2428" } };
+        // les rivaux portent souvent un skin du catalogue (même tirage chez tous les joueurs)
+        if (r() < .65) { const sk = SKINS[1 + Math.floor(r() * (SKINS.length - 2))]; cfg.pattern = sk.pattern; cfg.stripe = sk.stripe; cfg.colors = { ...sk.colors }; }
         const lvl = o.aiLevel ?? 1;
         out.push(mk(cfg, { ai: true, name, label: this.demo ? null : name, skill: (.86 + r() * .1) * lvl, lane: (r() * 2 - 1) * .4, color: col }));
       }
@@ -684,6 +690,7 @@ export class Race {
       const solo = ["trial", "slalom", "daily"].includes(this.mode);
       this.msg(v, solo ? fmt(b.total) : (b.place === 1 ? "1er !" : b.place + "e"), b.place === 1 || solo ? "green" : "orange", 0);
       this.sound?.beep(880, .2, .2); setTimeout(() => this.sound?.beep(1320, .35, .2), 180);
+      music.stinger(solo || b.place <= 3 ? "win" : "lose");
       if (this.players.every(p => p.finished) && !this.endTimer) this.endTimer = setTimeout(() => this.end(), 2600);
     }
   }
@@ -813,6 +820,7 @@ export class Race {
     if (this.demo && this.boats.some(b => b.finished)) { this.boats.forEach(b => { b.finished = false; b.lap = 0; }); }
 
     this.animateBoats(dt);
+    if (!this.demo) this.musicTick();
     this.spray.update(dt);
     this.world.update(this.t, this.views[0].cam);
     this.world.lod(this.views.map(v => v.cam), this.Q);
@@ -827,6 +835,15 @@ export class Race {
     this.render();
     if (!this.demo) this.updateHud(dt);
     if (this.role === "host" && this.net) { this.netT += dt; if (this.netT >= (this.net.direct ? .05 : .1)) { this.netT = 0; this.net.send(this.snapshot()); } }
+  }
+  // musique : départ, intensité selon la vitesse, montée dans le dernier quart
+  musicTick() {
+    if (this.state === "racing" && this.mState !== "racing") music.stinger("go");
+    this.mState = this.state;
+    const b = this.players[0]; if (!b || this.state !== "racing") return;
+    const C = this.C, total = C.closed ? C.L * C.laps : C.sEnd - C.sStart, fr = total > 0 ? b.progress / total : 0;
+    if (fr > .76 && !this.mFinal && !b.finished) { this.mFinal = true; music.stinger("final"); }
+    music.intensity(b.finished ? .35 : .5 + .28 * Math.min(1, b.spdF || 0) + (this.mFinal ? .3 : 0) + (b.boost > 0 || b.pow ? .08 : 0));
   }
   // annonces du départ (identiques chez l'hôte et chez l'invité)
   announce() {
@@ -1195,8 +1212,8 @@ export class Race {
   }
 
   // ---------- contrôle ----------
-  pause() { this.paused = true; this.sound?.ctx?.suspend?.(); }
-  resume() { this.paused = false; this.last = performance.now(); this.sound?.resume(); }
+  pause() { this.paused = true; this.sound?.ctx?.suspend?.(); music.muffle(true); }
+  resume() { this.paused = false; this.last = performance.now(); this.sound?.resume(); music.muffle(false); }
   destroy() {
     this.dead = true;
     cancelAnimationFrame(this.raf); clearTimeout(this.endTimer);
@@ -1206,6 +1223,7 @@ export class Race {
     const w0 = this.boats.find(b => b.wake)?.wake; if (w0) { w0.geometry.dispose(); w0.material.map?.dispose(); this.boats.forEach(b => b.wake?.material.dispose()); }
     this.post?.dispose(); this.views.forEach(v => v.wake?.dispose()); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
     this.sound?.stop(); this.hudRoot.innerHTML = "";
+    if (!this.demo) { music.muffle(false); music.play("menu", { intro: false, intensity: .5 }); }
   }
 }
 

@@ -23,6 +23,9 @@ const FINAL = `uniform sampler2D tScene; uniform sampler2D tB1; uniform sampler2
     }
     if(uBloom>0.) c+=(texture2D(tB1,vUv).rgb*.55+texture2D(tB2,vUv).rgb*.45)*uBloom;
     float L=dot(c,vec3(.2126,.7152,.0722)); c=max(mix(vec3(L),c,1.06),0.);
+    // étalonnage façon film : ombres légèrement froides, hautes lumières chaudes, un peu plus de contraste
+    c*=mix(vec3(.94,.98,1.06),vec3(1.04,1.01,.95),smoothstep(.05,.9,L));
+    c=c*(1.+.08*smoothstep(.15,.7,L))-.012;
     vec2 d=vUv-.5; c*=1.-uVig*dot(d,d)*1.7;
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>

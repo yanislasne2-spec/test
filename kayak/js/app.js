@@ -1,10 +1,12 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=13";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=13";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=13";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=13";
-import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=13";
-import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=13";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=14";
+import { music, audioPrefs, saveAudio } from "./music.js?v=14";
+import { SKINS, RARITY, PATTERNS, PATTERN_ORDER, colorsOf, applySkin, skinThumb, skinById } from "./skins.js?v=14";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=14";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=14";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=14";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=14";
+import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=14";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -188,7 +190,7 @@ function startRace(opts) {
     });
   } catch (e) { raceFailed(e); return; }
   race.key = key; opts.key = key; opts.boatUsed = boat;
-  window.pagaieRace = race; // pratique pour déboguer depuis la console
+  window.pagaieRace = race; window.kayakMusic = music; // pratique pour déboguer depuis la console
 }
 // plutôt qu'un écran noir : on explique et on propose de recharger
 function raceFailed(e) {
@@ -228,6 +230,15 @@ $("p-gfx").onclick = e => {
   race?.applyQuality(); renderGfx();
 };
 $("p-fps").onchange = e => { saveGfx({ fps: e.target.checked }); race?.showFps(gfx.fps); };
+// ---------- musique ----------
+// le navigateur n'autorise le son qu'après un premier geste : la musique du menu démarre au premier clic ou à la première touche
+const firstGesture = () => { removeEventListener("pointerdown", firstGesture); removeEventListener("keydown", firstGesture); if (!race) music.play("menu", { intro: false, intensity: .5 }); };
+addEventListener("pointerdown", firstGesture); addEventListener("keydown", firstGesture);
+const syncAudioUi = () => { $("music-btn").classList.toggle("off", !!audioPrefs.mute); $("p-music").value = audioPrefs.music; $("p-sfx").value = audioPrefs.sfx; };
+$("music-btn").onclick = e => { e.currentTarget.blur(); saveAudio({ mute: !audioPrefs.mute }); if (!audioPrefs.mute && !race) music.play("menu"); toast(audioPrefs.mute ? "Son coupé (touche M en course)" : "Musique activée"); };
+$("p-music").oninput = e => saveAudio({ music: +e.target.value, mute: false });
+$("p-sfx").oninput = e => saveAudio({ sfx: +e.target.value, mute: false });
+document.addEventListener("audioprefs", syncAudioUi); syncAudioUi();
 renderGfx();
 $("p-restart").onclick = () => { const o = lastRace; stopRace(); startRace(o); };
 $("p-edit").onclick = () => { const o = lastRace; stopRace(); if (o.def.sprint) { location.hash = "#modes"; route(); return; } showBoardFrom(o.def); };
@@ -388,7 +399,7 @@ async function drawQR(cv, text) {
 // ---------- Duo en ligne : un kayak tandem, deux PC (l'un à l'avant, l'autre à l'arrière) ----------
 let duo = null;
 const nick = () => state().settings.nick || "";
-function duoMe() { const b = selectedBoat(); return { name: (nick() || "Pagayeur").slice(0, 14), colors: { ...defaultBoat().colors, ...b.colors }, num: b.num || "7" }; }
+function duoMe() { const b = selectedBoat(); return { name: (nick() || "Pagayeur").slice(0, 14), colors: { ...defaultBoat().colors, ...b.colors }, num: b.num || "7", pattern: b.pattern || "uni", stripe: b.stripe !== false }; }
 function showOnline(code, err) {
   if (duo) return duoLobby();
   modal(`<p class="eyebrow">Duo en ligne · deux PC</p><h2>Un tandem pour deux</h2>
@@ -483,7 +494,7 @@ function duoData(m) {
   const d = duo; if (!d) return;
   switch (m.t) {
     case "hello":
-      d.mate = { name: String(m.me?.name || "Pote").slice(0, 14), colors: { ...defaultBoat().colors, ...(m.me?.colors || {}) }, num: String(m.me?.num || "7").slice(0, 3) };
+      d.mate = { name: String(m.me?.name || "Pote").slice(0, 14), colors: { ...defaultBoat().colors, ...(m.me?.colors || {}) }, num: String(m.me?.num || "7").slice(0, 3), pattern: PATTERNS[m.me?.pattern] ? m.me.pattern : "uni", stripe: m.me?.stripe !== false };
       if (d.role === "host") { duoSync(); toast(`${d.mate.name} a rejoint ton tandem !`); }
       if (!race) duoLobby();
       break;
@@ -503,7 +514,7 @@ function duoStart() {
   const d = duo; if (!d?.mate || !d.link.open) return;
   const def = presetById(d.river) || presetById(PRESETS[0].id);
   const [f, r] = d.hostSeat === 0 ? [d.me, d.mate] : [d.mate, d.me];
-  const boat = { id: "tandem", hull: "k2", name: `${f.name} & ${r.name}`, num: f.num, stripe: true, colors: { ...f.colors } };
+  const boat = { id: "tandem", hull: "k2", name: `${f.name} & ${r.name}`, num: f.num, stripe: f.stripe !== false, pattern: f.pattern || "uni", colors: { ...f.colors } };
   const crew2 = { name: r.name, vest: r.colors.vest, helmet: r.colors.helmet };
   const msg = { t: "start", def, boat, crew2, crew: [f.name, r.name], seat: 1 - d.hostSeat };
   d.link.send(msg);
@@ -523,6 +534,7 @@ function showBuilder() {
   const src = S.boats.find(b => b.id === q.get("id"));
   edit = src ? JSON.parse(JSON.stringify(src)) : defaultBoat(q.get("hull") && S.owned.includes(q.get("hull")) ? q.get("hull") : "slalom");
   if (!src) edit.id = "b" + Date.now().toString(36);
+  edit.colors = colorsOf(edit.colors); edit.pattern ||= "uni"; // anciens bateaux : couleurs de motif par défaut
   if (!viewer) viewer = new BoatViewer($("builder-3d"), edit);
   else viewer.set(edit);
   renderBuilder();
@@ -535,7 +547,10 @@ function renderBuilder() {
     if (!S.owned.includes(h)) { toast("Coque verrouillée : débloque-la dans la boutique."); return; }
     edit.hull = h; viewer.set(edit); renderBuilder();
   });
-  $("colors").innerHTML = COLOR_PARTS.map(([k, label]) => `<div class="colorrow"><span>${label}</span>${PALETTE.map(c => `<button class="sw ${edit.colors[k].toLowerCase() === c.toLowerCase() ? "on" : ""}" style="background:${c}" data-p="${k}" data-c="${c}" aria-label="${label} ${c}"></button>`).join("")}<input type="color" value="${edit.colors[k]}" data-p="${k}" aria-label="${label} : autre couleur"></div>`).join("");
+  renderSkins();
+  $("patterns").innerHTML = PATTERN_ORDER.map(k => `<button data-pat="${k}" class="${edit.pattern === k ? "on" : ""}">${PATTERNS[k].name}</button>`).join("");
+  document.querySelectorAll("#patterns button").forEach(b => b.onclick = () => { edit.pattern = b.dataset.pat; viewer.set(edit); renderBuilder(); });
+  $("colors").innerHTML = COLOR_PARTS.map(([k, label]) => `<div class="colorrow"><span>${label}</span>${PALETTE.map(c => `<button class="sw ${(edit.colors[k] || "").toLowerCase() === c.toLowerCase() ? "on" : ""}" style="background:${c}" data-p="${k}" data-c="${c}" aria-label="${label} ${c}"></button>`).join("")}<input type="color" value="${edit.colors[k]}" data-p="${k}" aria-label="${label} : autre couleur"></div>`).join("");
   document.querySelectorAll("#colors .sw").forEach(b => b.onclick = () => { edit.colors[b.dataset.p] = b.dataset.c; viewer.set(edit); renderBuilder(); });
   document.querySelectorAll("#colors input").forEach(i => i.oninput = () => { edit.colors[i.dataset.p] = i.value; viewer.set(edit); });
   $("opt-stripe").checked = !!edit.stripe; $("opt-stripe").onchange = e => { edit.stripe = e.target.checked; viewer.set(edit); };
@@ -546,6 +561,26 @@ function renderBuilder() {
   $("builder-stats").innerHTML = bars.map(([l, v]) => `<div class="stat"><span>${l}</span><div class="bar"><i style="width:${Math.round(Math.max(.08, Math.min(1, v)) * 100)}%"></i></div></div>`).join("");
   $("builder-msg").textContent = "";
 }
+// galerie de skins : un clic habille le bateau (coque, nom et numéro gardés), puis tout reste modifiable
+let skinFilter = "all"; const thumbs = {};
+function renderSkins() {
+  const rars = ["all", "c", "r", "e", "l", "m"], lab = { all: "Tous", c: "Classiques", r: "Rares", e: "Épiques", l: "Légendaires", m: "Mythique" };
+  $("skin-filter").innerHTML = rars.map(r => `<button data-r="${r}" class="${skinFilter === r ? "on" : ""}">${lab[r]}</button>`).join("");
+  document.querySelectorAll("#skin-filter button").forEach(b => b.onclick = () => { skinFilter = b.dataset.r; renderSkins(); });
+  const list = SKINS.filter(k => skinFilter === "all" || k.rar === skinFilter);
+  $("skin-count").textContent = `${SKINS.length} looks`;
+  const el = $("skins");
+  el.innerHTML = list.map(k => `<button class="skin r-${RARITY[k.rar][0]} ${edit.skin === k.id ? "on" : ""}" data-skin="${k.id}"><img alt="" data-t="${k.id}"><b>${esc(k.name)}</b><small>${RARITY[k.rar][1]} · ${PATTERNS[k.pattern].name}</small></button>`).join("");
+  el.querySelectorAll("img[data-t]").forEach(img => { const id = img.dataset.t; img.src = thumbs[id] ||= skinThumb(skinById(id)).toDataURL(); });
+  el.querySelectorAll("[data-skin]").forEach(b => b.onclick = () => { applySkin(edit, skinById(b.dataset.skin)); viewer.set(edit); renderBuilder(); });
+}
+$("skin-random").onclick = () => {
+  const pick = a => a[Math.floor(Math.random() * a.length)], base = pick(SKINS);
+  edit.pattern = pick(PATTERN_ORDER.filter(p => p !== "uni")); edit.stripe = Math.random() < .5; edit.skin = null;
+  const c = base.colors, P = PALETTE.concat(["#0d1838", "#E8B32A", "#bff7e8", "#FFD1E3"]);
+  edit.colors = { ...c, accent: pick(P.filter(x => x !== c.hull)), accent2: pick(P.filter(x => x !== c.hull)) };
+  viewer.set(edit); renderBuilder();
+};
 function saveBoat() {
   const S = state(); edit.name = (edit.name || "Mon kayak").slice(0, 18);
   const i = S.boats.findIndex(b => b.id === edit.id);
