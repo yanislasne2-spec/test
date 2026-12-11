@@ -1,8 +1,8 @@
 // Vie du parcours : bêtes, geysers, bombes volcaniques et veines de courant (boost).
 // Chaque biome a ses habitants : grenouilles et poissons en forêt, crocodiles et dauphins
 // sous les tropiques, geysers de lave et bombes volcaniques sur la rivière de lave.
-import { THREE } from "./world.js?v=12";
-import { pointAtS, rng } from "./course.js?v=12";
+import { THREE } from "./world.js?v=13";
+import { pointAtS, rng } from "./course.js?v=13";
 
 const TAU = Math.PI * 2;
 const lam = c => new THREE.MeshLambertMaterial({ color: c });
@@ -169,7 +169,7 @@ export class Fauna {
   focus() { const R = this.R; return R.players.length ? R.players : [R.boats.slice().sort((a, b) => b.progress - a.progress)[0]]; }
   say(b, text, cls = "orange") { if (b.player == null || this.R.puppet) return; const v = this.R.views.find(v => v.boat === b); if (v) this.R.sub(v, text, cls, 1.3); }
   near(x, z, d) { return this.R.boats.some(b => Math.abs(b.x - x) < d && Math.abs(b.z - z) < d); }
-  splash(x, y, z, n, sp = 2, up = 2.5, life = .8) { const R = this.R; for (let k = 0; k < n; k++) R.spray.emit(x + (R.rand() - .5) * .6, y, z + (R.rand() - .5) * .6, (R.rand() - .5) * sp, up * (.6 + R.rand() * .8), (R.rand() - .5) * sp, life); }
+  splash(x, y, z, n, sp = 2, up = 2.5, life = .8) { const R = this.R; R.wakeDrop?.(x, z, .3 + Math.min(n, 40) * .03, Math.min(2.5, .4 + n * .06)); for (let k = 0; k < n; k++) R.spray.emit(x + (R.rand() - .5) * .6, y, z + (R.rand() - .5) * .6, (R.rand() - .5) * sp, up * (.6 + R.rand() * .8), (R.rand() - .5) * sp, life); }
   // repousse un bateau (vitesse + petit saut + secousse)
   knock(b, nx, nz, force, lift = 0) {
     if (this.R.puppet) { b.bump = 1; return; } // Duo en ligne : chez l'invité, c'est l'hôte qui fait la physique

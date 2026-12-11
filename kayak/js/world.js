@@ -1,11 +1,11 @@
 // Monde 3D : biomes, ciel nuageux, montagnes, terrain texturé, eau (ou lave) animée, végétation dense,
 // décor d'événement (arches gonflables, tribunes et public, drapeaux, ponton, stands) et vie (oiseaux).
-import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=12";
-import { rng, pointAtS } from "./course.js?v=12";
-import { hullProp } from "./boat3d.js?v=12";
+import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=13";
+import { rng, pointAtS } from "./course.js?v=13";
+import { hullProp } from "./boat3d.js?v=13";
 
 export { THREE, textTex };
-export { makeBoat } from "./boat3d.js?v=12";
+export { makeBoat } from "./boat3d.js?v=13";
 
 // ---------- biomes ----------
 export const BIOME_LOOKS = {
@@ -51,6 +51,7 @@ void main(){ vUv=uv; vFoam=foam; vCur=cur; vWid=wid; vT=tng; vec4 w=modelMatrix*
 const waterFS = `
 uniform float uTime; uniform vec3 uFog; uniform float uNear; uniform float uFar;
 uniform vec3 uDeep; uniform vec3 uShal; uniform vec3 uFoamC; uniform vec3 uSky; uniform vec3 uSkyTop; uniform vec3 uSunDir; uniform vec3 uSunC; uniform float uLava;
+uniform sampler2D uWake; uniform vec4 uWakeO; uniform float uWakeTx;
 varying vec2 vUv; varying float vFoam; varying float vCur; varying float vWid; varying vec2 vT; varying float vDepth; varying vec3 vW;
 ${NOISE}
 float hgt(vec2 q, float t){
@@ -62,6 +63,18 @@ void main(){
   vec2 q=vec2(vUv.x, vUv.y-flow);
   vec3 V=normalize(cameraPosition-vW);
   vec3 col; float alpha=1.;
+  // sillages simulés (wake.js) : hauteur des vagues, pente et écume autour de la caméra
+  float wh=0., wf=0.; vec2 wg=vec2(0.);
+  if(uWakeO.w>.5){
+    vec2 wu=(vW.xz-uWakeO.xy)/uWakeO.z+.5;
+    float won=smoothstep(0.,.07,min(min(wu.x,wu.y),min(1.-wu.x,1.-wu.y)));
+    if(won>0.){
+      vec4 ws=texture2D(uWake,wu);
+      wg=vec2(texture2D(uWake,wu+vec2(uWakeTx,0.)).r-texture2D(uWake,wu-vec2(uWakeTx,0.)).r,
+              texture2D(uWake,wu+vec2(0.,uWakeTx)).r-texture2D(uWake,wu-vec2(0.,uWakeTx)).r)*won/(2.*uWakeTx*uWakeO.z);
+      wh=ws.r*won; wf=ws.b*won;
+    }
+  }
   if(uLava>.5){
     float a=fbm(q*vec2(.25,.08)+vec2(0.,uTime*.03));
     float c=fbm(q*vec2(.42,.2)+a*.8);
@@ -74,6 +87,9 @@ void main(){
     float f=vFoam*smoothstep(.5,.85,fbm(q*vec2(1.6,.5)+a*1.5));
     col=mix(col,uFoamC*1.5,clamp(f,0.,1.));
     col=mix(col,uShal*1.1,smoothstep(.86,1.,side)*.6);
+    // la croûte se fend dans le sillage : la lave vive apparaît
+    col=mix(col,uDeep*1.15+uShal*.5,clamp(wf*.9,0.,.6)*(1.-crust*.4));
+    col+=uShal*clamp(wf-.25,0.,1.)*smoothstep(.45,.7,fbm(q*vec2(1.6,1.2)))*.7;
   } else {
     float e=.07, t=uTime;
     float h0=hgt(q,t), hx=hgt(q+vec2(e,0.),t), hz=hgt(q+vec2(0.,e),t);
@@ -81,12 +97,15 @@ void main(){
     vec3 Nq=normalize(vec3(-(hx-h0)/e*.16*k,1.,-(hz-h0)/e*.16*k));
     vec3 A=vec3(-vT.y,0.,vT.x), T=vec3(vT.x,0.,vT.y);
     vec3 N=normalize(A*Nq.x+vec3(0.,1.,0.)*Nq.y+T*Nq.z);
+    N=normalize(N+vec3(-wg.x,0.,-wg.y)*3.6);
     float ndv=max(dot(N,V),0.);
     float fres=clamp(.03+.97*pow(1.-ndv,5.),0.,1.);
     float shallow=smoothstep(.5,1.,side);
     float streak=fbm(q*vec2(.32,.045));
     vec3 base=mix(uDeep,uShal,shallow*.85+(h0-.5)*.35+streak*.12);
     base+=uShal*smoothstep(.6,.95,h0)*.18;
+    base+=uShal*clamp(wh*3.,-.12,.3); // la lumière traverse les crêtes
+    base=mix(base,uShal*1.15+vec3(.04),clamp(wf*.4,0.,.38)); // eau brassée, pleine de bulles
     vec3 R=reflect(-V,N);
     vec3 sky=mix(uSky,uSkyTop,pow(clamp(R.y,0.,1.),.55));
     col=mix(base,sky,clamp(fres*1.25+.04,0.,.9));
@@ -96,6 +115,13 @@ void main(){
     fo+=vFoam*smoothstep(.7,.78,streak)*.5;
     fo+=smoothstep(.86,1.,side)*smoothstep(.4,.78,fbm(q*vec2(1.4,.55)+vec2(t*.2,0.)))*.9;
     fo+=smoothstep(.8,.86,streak)*.12;
+    // écume du sillage : dentelle de bulles qui se défait en se diluant
+    float bub=fbm(q*vec2(2.8,2.)+vec2(h0*1.3,0.));
+    float lace=vn(q*vec2(6.5,4.8)+h0*2.);
+    float wfo=clamp(wf*1.5,0.,1.)*smoothstep(.2,.8,bub+wf*.55-.18);
+    wfo*=.6+.4*smoothstep(.3,.7,lace);
+    wfo+=smoothstep(.62,.7,lace)*clamp(wf-.08,0.,1.)*.35;
+    fo=max(fo,min(wfo,.88));
     fo=clamp(fo,0.,1.);
     col=mix(col,uFoamC*(.92+.12*h0),fo);
     alpha=mix(mix(.9,.72,shallow),1.,fo);
@@ -594,7 +620,8 @@ export function buildWorld(C, opts = {}) {
   wg.setAttribute("foam", new THREE.BufferAttribute(wf, 1)); wg.setAttribute("cur", new THREE.BufferAttribute(wc, 1)); wg.setAttribute("wid", new THREE.BufferAttribute(ww2, 1)); wg.setAttribute("tng", new THREE.BufferAttribute(wt, 2)); wg.setIndex(idx);
   const waterMat = new THREE.ShaderMaterial({ vertexShader: waterVS, fragmentShader: waterFS, transparent: !B.lava, depthWrite: true, side: THREE.DoubleSide,
     uniforms: { uTime: timeU, uFog: { value: FOG }, uNear: { value: B.fogNear }, uFar: { value: B.fogFar }, uDeep: { value: col(B.deep) }, uShal: { value: col(B.shal) }, uFoamC: { value: col(B.foam) },
-      uSky: { value: col(B.skyHor) }, uSkyTop: { value: col(B.skyTop) }, uSunDir: { value: sunDir }, uSunC: { value: col(B.sun) }, uLava: { value: B.lava } } });
+      uSky: { value: col(B.skyHor) }, uSkyTop: { value: col(B.skyTop) }, uSunDir: { value: sunDir }, uSunC: { value: col(B.sun) }, uLava: { value: B.lava },
+      uWake: { value: null }, uWakeO: { value: new THREE.Vector4(0, 0, 1, 0) }, uWakeTx: { value: 1 / 256 } } });
   const water = new THREE.Mesh(wg, waterMat); water.renderOrder = 1; scene.add(water);
   if (!C.closed) for (const i of [0, C.n - 1]) {
     const pool = new THREE.Mesh(new THREE.CircleGeometry(C.w[i] + 4, 28).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: B.lava ? "#ff6a10" : col(B.shal).lerp(col(B.deep), .5), emissive: B.lava ? "#a02a00" : "#000" }));

@@ -6,12 +6,13 @@ export const LEVELS = ["ultra", "haute", "moyenne", "basse"];
 export const LABELS = { auto: "Auto", ultra: "Ultra", haute: "Haute", moyenne: "Moyenne", basse: "Basse" };
 // pr : définition max (× pixels de l'écran) · prMin : plancher de la définition adaptative
 // post : rendu HDR + halo lumineux + netteté · shadow : taille de la carte d'ombres (0 = sans)
+// wake : grille de la simulation des sillages (mailles, côté en mètres)
 // veg : distance d'affichage de l'herbe et des fleurs · tree : distance des arbres détaillés · far : arbres au-delà, masqués
 export const PRESETS = {
-  ultra:   { pr: 2,    prMin: 1,   post: true,  bloom: .42, shadow: 2048, shadowR: 70, veg: 170, tree: 260, far: 900, aniso: 16 },
-  haute:   { pr: 1.5,  prMin: .9,  post: true,  bloom: .36, shadow: 1024, shadowR: 55, veg: 120, tree: 180, far: 760, aniso: 8 },
-  moyenne: { pr: 1.25, prMin: .85, post: false, bloom: 0,   shadow: 0,    shadowR: 0,  veg: 85,  tree: 120, far: 600, aniso: 4 },
-  basse:   { pr: 1,    prMin: .75, post: false, bloom: 0,   shadow: 0,    shadowR: 0,  veg: 50,  tree: 80,  far: 430, aniso: 2 },
+  ultra:   { pr: 2,    prMin: 1,   post: true,  bloom: .42, shadow: 2048, shadowR: 70, veg: 170, tree: 260, far: 900, aniso: 16, wake: [512, 128] },
+  haute:   { pr: 1.5,  prMin: .9,  post: true,  bloom: .36, shadow: 1024, shadowR: 55, veg: 120, tree: 180, far: 760, aniso: 8, wake: [384, 112] },
+  moyenne: { pr: 1.25, prMin: .85, post: false, bloom: 0,   shadow: 0,    shadowR: 0,  veg: 85,  tree: 120, far: 600, aniso: 4, wake: [256, 96] },
+  basse:   { pr: 1,    prMin: .75, post: false, bloom: 0,   shadow: 0,    shadowR: 0,  veg: 50,  tree: 80,  far: 430, aniso: 2, wake: [160, 80] },
 };
 
 function load() { try { return { level: "auto", fps: false, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return { level: "auto", fps: false }; } }

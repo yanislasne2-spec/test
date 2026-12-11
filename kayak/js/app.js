@@ -1,10 +1,10 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=12";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=12";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=12";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=12";
-import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=12";
-import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=12";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=13";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=13";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=13";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=13";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=13";
+import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=13";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

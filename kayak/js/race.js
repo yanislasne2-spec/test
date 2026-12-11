@@ -1,13 +1,14 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=12";
-import { setupRenderer, makeEnv } from "./gfx.js?v=12";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=12";
-import { HULLS, RIVALS, fmt } from "./data.js?v=12";
-import { Fauna } from "./life.js?v=12";
-import { Powers, POWERS } from "./powers.js?v=12";
-import { PADS, PARTNER } from "./net.js?v=12";
-import { Post } from "./post.js?v=12";
-import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=12";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=13";
+import { setupRenderer, makeEnv } from "./gfx.js?v=13";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=13";
+import { HULLS, RIVALS, fmt } from "./data.js?v=13";
+import { Fauna } from "./life.js?v=13";
+import { Powers, POWERS } from "./powers.js?v=13";
+import { PADS, PARTNER } from "./net.js?v=13";
+import { Post } from "./post.js?v=13";
+import { Wake } from "./wake.js?v=13";
+import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=13";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -308,7 +309,46 @@ export class Race {
     this.scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(mm => { if (mm.map && mm.map.anisotropy !== an) { mm.map.anisotropy = an; mm.map.needsUpdate = true; } }); });
     this.fpsN = this.fpsT = 0; this.good = 0; this.slow = 0;
     this.showFps(gfx.fps);
+    this.setupWakes(P);
     if (this.views) { this.world.lod(this.views.map(v => v.cam), P, true); this.resize(); }
+  }
+  // sillages simulés : une grille par écran (elle suit la caméra de chaque joueur)
+  setupWakes(P) {
+    const [n, S] = P.wake || [256, 96], key = n + "/" + S;
+    if (this.wakeKey === key) return;
+    this.views?.forEach(v => { v.wake?.dispose(); v.wake = null; });
+    this.wakeKey = key; this.wakes = false;
+    if (!this.views || !Wake.ok(this.renderer)) return;
+    try { this.views.forEach(v => v.wake = new Wake(this.renderer, this.world.water.geometry, n, S, this.world.biome?.lava ? 1 : 0)); this.wakes = true; }
+    catch (e) { console.warn(e); this.views.forEach(v => { v.wake?.dispose(); v.wake = null; }); }
+  }
+  wakeDrop(x, z, r, s) { if (this.wakes) for (const v of this.views) v.wake?.drop(x, z, r, s); }
+  stepWakes(dt) {
+    if (!this.wakes) return;
+    const bodies = this.wakeBodies || (this.wakeBodies = []); bodies.length = 0;
+    for (const b of this.boats) {
+      if ((b.lift || 0) > .25 || b.hidden) continue;
+      const f = clamp((b.relSpd || 0) / 6, 0, 1.3);
+      bodies.push({ x: b.x, z: b.z, fx: Math.sin(b.a), fz: Math.cos(b.a), hl: b.H.len * .5, hw: b.H.wid * .5 + .05, depth: .025 + .07 * f, f });
+    }
+    // les rochers fendent le courant : bourrelet en amont, remous en aval
+    const C = this.C;
+    for (const v of this.views) {
+      const w = v.wake; if (!w) continue;
+      const cam = v.cam.position; v.cam.getWorldDirection(_eye);
+      const fx = cam.x + _eye.x * w.S * .27, fz = cam.z + _eye.z * w.S * .27;
+      let list = bodies;
+      if (C.rocks.length) {
+        list = bodies.slice();
+        for (const rk of C.rocks) {
+          if (Math.abs(rk.x - fx) > w.S * .5 + rk.r || Math.abs(rk.z - fz) > w.S * .5 + rk.r) continue;
+          const cur = C.cur[rk.i] || 0; if (cur < .3) continue;
+          list.push({ x: rk.x, z: rk.z, fx: -C.tx[rk.i], fz: -C.tz[rk.i], hl: rk.r * .95, hw: rk.r * .95, depth: 0, f: Math.min(1.1, cur / 3.5) });
+        }
+        if (list.length > 16) { list.sort((a, b) => Math.hypot(a.x - fx, a.z - fz) - Math.hypot(b.x - fx, b.z - fz)); }
+      }
+      w.step(dt, fx, fz, list);
+    }
   }
   // compteur d'images par seconde (option des réglages graphiques)
   showFps(on) {
@@ -684,6 +724,7 @@ export class Race {
     v.roll = (v.roll || 0) + ((ud0.body ? ud0.body.rotation.z : 0) * .5 - b.w * .02 - (v.roll || 0)) * Math.min(1, 10 * dt);
     cam.rotateZ(v.roll);
     if (b.loc?.foam > .3) cam.position.y += Math.sin(this.t * 31) * .03 * b.loc.foam;
+    if (b.wakeWave > .05) cam.position.y += Math.sin(this.t * 8.5 + b.z * .7) * .05 * b.wakeWave;
     if (f > .4) { cam.position.y += Math.sin(this.t * 23) * .006 * f; cam.rotateZ(Math.sin(this.t * 17) * .004 * f); }
     // la FOV s'ouvre avec la vitesse : effet tunnel quand on file
     const fov = 72 + 16 * Math.pow(Math.min(1.2, f), 1.2) + (b.sprinting ? 4 : 0) + (b.boost > 0 ? 7 : 0) + (b.pow && b.pow !== "orage" ? 7 : 0);
@@ -712,6 +753,7 @@ export class Race {
     v.roll = (v.roll || 0) + (-b.w * .045 - (v.roll || 0)) * Math.min(1, 6 * dt);
     cam.rotateZ(v.roll);
     if (b.loc?.foam > .3) { cam.position.y += Math.sin(this.t * 31) * .04 * b.loc.foam; }
+    if (b.wakeWave > .05) cam.position.y += Math.sin(this.t * 8.5 + b.z * .7) * .06 * b.wakeWave;
     // impression de vitesse : la caméra recule et s'abaisse, vibre légèrement et la FOV s'élargit
     const f = b.spdF || 0;
     if (f > .3) {
@@ -781,6 +823,7 @@ export class Race {
     }
     if (this.sound && this.players[0]) this.sound.river(Math.min(1, this.players[0].loc?.cur / 3 || 0) + (this.players[0].loc?.foam || 0) * .5);
     this.views.forEach(v => this.updateCam(v, dt, this.t === dt));
+    this.stepWakes(dt);
     this.render();
     if (!this.demo) this.updateHud(dt);
     if (this.role === "host" && this.net) { this.netT += dt; if (this.netT >= (this.net.direct ? .05 : .1)) { this.netT = 0; this.net.send(this.snapshot()); } }
@@ -929,6 +972,7 @@ export class Race {
             if (near) {
               const bx = b.x + c * side * 1.0 + s * fz, bz = b.z - s * side * 1.0 + c * fz;
               for (let k = 0; k < 10; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3 + c * side * .8, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3 - s * side * .8, .55);
+              this.wakeDrop(bx, bz, .4, 1.1);
               this.sound?.splash(.2, S.rev ? 900 : 1800);
             }
           }
@@ -947,11 +991,27 @@ export class Race {
           const s = Math.sin(b.a), c = Math.cos(b.a), side = ud.single ? -1 : (Math.sin(b.phase) > 0 ? -1 : 1);
           const bx = b.x + c * side * 1.0, bz = b.z - s * side * 1.0;
           for (let k = 0; k < 9; k++) this.spray.emit(bx, b.y + .1, bz, (this.rand() - .5) * 1.4 + b.vx * .3, 1 + this.rand() * 1.6, (this.rand() - .5) * 1.4 + b.vz * .3, .55);
+          this.wakeDrop(bx, bz, .4, 1);
         }
       }
       }
       // sillage
       const spd = Math.hypot(b.vx - (b.loc?.tx || 0) * (b.loc?.cur || 0), b.vz - (b.loc?.tz || 0) * (b.loc?.cur || 0));
+      b.relSpd = spd;
+      // le bateau ressent les sillages des autres : il tangue et roule en franchissant leurs vagues
+      let wv = 0;
+      if (near) for (const o of this.boats) {
+        if (o === b || (o.spdF || 0) < .15) continue;
+        const dx = b.x - o.x, dz = b.z - o.z; if (Math.abs(dx) + Math.abs(dz) > 34) continue;
+        const os = Math.sin(o.a), oc = Math.cos(o.a), along = -(dx * os + dz * oc); if (along < .5) continue;
+        const across = Math.abs(dx * oc - dz * os), arm = .6 + along * .36;
+        wv += Math.exp(-(((across - arm) / 1.4) ** 2)) * Math.exp(-along / 20) * Math.min(1.2, o.spdF);
+      }
+      b.wakeWave = (b.wakeWave || 0) + (Math.min(1.2, wv) - (b.wakeWave || 0)) * Math.min(1, 6 * dt);
+      if (near && b.wakeWave > .35 && (b.spdF || 0) > .4 && this.rand() < b.wakeWave * .5) {
+        const s = Math.sin(b.a), c = Math.cos(b.a), h = b.H.len / 2 - .2;
+        this.spray.emit(b.x + s * h, b.y + .1, b.z + c * h, (this.rand() - .5) * 1.6 + b.vx * .4, .8 + this.rand() * 1.3, (this.rand() - .5) * 1.6 + b.vz * .4, .45);
+      }
       if (near && spd > 1.8 && this.rand() < .6) {
         const s = Math.sin(b.a), c = Math.cos(b.a), h = b.H.len / 2;
         this.spray.emit(b.x + s * h + (this.rand() - .5) * .3, b.y + .05, b.z + c * h, (this.rand() - .5) * .8, .5 + this.rand() * .6, (this.rand() - .5) * .8, .35);
@@ -966,13 +1026,15 @@ export class Race {
       const S0 = b.crew ? b.crew[0].st : b.st;
       const pulse = b.player != null ? (S0.side && S0.t < 1 ? Math.sin(Math.PI * S0.t) : 0) : (b.inp.fwd ? Math.max(0, Math.sin(b.phase * (ud.single ? 1 : 2))) : 0);
       const side = b.player != null ? (S0.side || 0) : (Math.sin(b.phase) > 0 ? -1 : 1);
-      const bob = Math.sin(this.t * (2.2 + 4 * f) + b.phase * .3) * (.03 - .012 * f) + .022 * f + foam * Math.sin(this.t * 9 + b.x) * .05;
-      ud.body.rotation.z = (b.stun > 0 ? Math.sin(this.t * 14) * .18 : 0) - b.w * .12 + Math.sin(b.phase * (ud.single ? 1 : 2)) * (.03 + .02 * f) + foam * Math.sin(this.t * 7 + b.z) * .08;
-      ud.body.rotation.x = Math.sin(this.t * 1.7 + b.x) * .02 - (b.sprinting ? .03 : 0) - .045 * f - .025 * pulse * (.5 + f) + Math.sin(this.t * (7 + 6 * f) + b.z) * .006 * f;
+      const ww = b.wakeWave || 0;
+      const bob = Math.sin(this.t * (2.2 + 4 * f) + b.phase * .3) * (.03 - .012 * f) + .022 * f + foam * Math.sin(this.t * 9 + b.x) * .05 + ww * Math.sin(this.t * 8.5 + b.z * .7) * .07;
+      ud.body.rotation.z = (b.stun > 0 ? Math.sin(this.t * 14) * .18 : 0) - b.w * .12 + Math.sin(b.phase * (ud.single ? 1 : 2)) * (.03 + .02 * f) + foam * Math.sin(this.t * 7 + b.z) * .08 + ww * Math.sin(this.t * 6.3 + b.x * .5) * .1;
+      ud.body.rotation.x = ww * Math.cos(this.t * 8.5 + b.z * .7) * .06 + Math.sin(this.t * 1.7 + b.x) * .02 - (b.sprinting ? .03 : 0) - .045 * f - .025 * pulse * (.5 + f) + Math.sin(this.t * (7 + 6 * f) + b.z) * .006 * f;
       ud.body.rotation.y = -side * pulse * .035 * (.4 + .6 * f); // le bateau frétille à chaque coup
       ud.body.position.y = bob;
       // sillage en V et gerbes d'étrave à grande vitesse
-      if (b.wake) {
+      if (b.wake && this.wakes) b.wake.visible = false;
+      else if (b.wake) {
         const op = clamp((f - .2) * .8, 0, .7) * (b.lift > .3 ? 0 : 1);
         b.wake.visible = op > .01; b.wake.material.opacity = op * (.85 + .15 * Math.sin(this.t * 11 + b.x));
         const k = .7 + .6 * f; b.wake.scale.set(.75 + .5 * f, 1, k); b.wake.position.z = -(b.H.len / 2 + 3.4 * k - .3);
@@ -1063,6 +1125,8 @@ export class Race {
         else { r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(!one); }
         if (!one) this.boats.forEach(b => { if (b.mesh.userData.label) b.mesh.userData.label.visible = b !== v.boat; });
         heads(v);
+        const WU = this.world.water.material.uniforms;
+        if (v.wake) { WU.uWake.value = v.wake.tex; WU.uWakeO.value.copy(v.wake.u); WU.uWakeTx.value = 1 / v.wake.n; } else WU.uWakeO.value.w = 0;
         r.render(this.scene, v.cam);
       }
     };
@@ -1140,7 +1204,7 @@ export class Race {
     this.views.forEach(v => { clearTimeout(v.msgT); clearTimeout(v.subT); });
     this.fauna?.dispose(); this.powers?.dispose(); this.world.dispose(); this.spray.geo.dispose();
     const w0 = this.boats.find(b => b.wake)?.wake; if (w0) { w0.geometry.dispose(); w0.material.map?.dispose(); this.boats.forEach(b => b.wake?.material.dispose()); }
-    this.post?.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
+    this.post?.dispose(); this.views.forEach(v => v.wake?.dispose()); this.renderer.dispose(); this.renderer.forceContextLoss?.(); this.renderer.domElement.remove();
     this.sound?.stop(); this.hudRoot.innerHTML = "";
   }
 }
