@@ -1,12 +1,12 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, CUPS, CUP_CLASSES, CUP_POINTS, defaultBoat } from "./data.js?v=15";
-import { music, audioPrefs, saveAudio } from "./music.js?v=15";
-import { SKINS, RARITY, PATTERNS, PATTERN_ORDER, colorsOf, applySkin, skinThumb, skinById } from "./skins.js?v=15";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=15";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=15";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=15";
-import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=15";
-import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=15";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, CUPS, CUP_CLASSES, CUP_POINTS, DIFFS, diffById, defaultBoat } from "./data.js?v=16";
+import { music, audioPrefs, saveAudio } from "./music.js?v=16";
+import { SKINS, RARITY, PATTERNS, PATTERN_ORDER, colorsOf, applySkin, skinThumb, skinById } from "./skins.js?v=16";
+import { buildCourse, mirrorDef, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=16";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=16";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=16";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=16";
+import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=16";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -121,7 +121,16 @@ function dailyBoard() {
     <button class="btn full" data-launch="daily">Faire un temps</button><button class="btn ghost full" data-close>Fermer</button>`);
 }
 
-function showModes() { const el = $("all-modes"); el.innerHTML = ""; MODES.forEach(m => el.appendChild(modeCard(m, true))); }
+// niveau des rivaux pour les courses hors championnat (Miroir est réservé aux championnats)
+function renderDiff() {
+  const S = state(), cur = diffById(S.settings.diff || "pro");
+  document.querySelectorAll(".diff-seg").forEach(el => {
+    el.innerHTML = DIFFS.filter(d => !d.mirror).map(d => `<button data-d="${d.id}" class="${d.id === cur.id ? "on" : ""}">${d.icon} ${d.name}</button>`).join("");
+    el.onclick = e => { const b = e.target.closest("[data-d]"); if (!b) return; S.settings.diff = b.dataset.d; save(); renderDiff(); };
+  });
+  document.querySelectorAll(".diff-note").forEach(el => el.textContent = cur.note.replace(/ Débloquée par[^.]*\./, "").replace(/ Gouttes ×[\d,]+\./, ""));
+}
+function showModes() { renderDiff(); const el = $("all-modes"); el.innerHTML = ""; MODES.forEach(m => el.appendChild(modeCard(m, true))); }
 
 function launchMode(id) {
   $("modal").hidden = true;
@@ -185,7 +194,7 @@ function startRace(opts) {
   try {
     race = new Race($("race-canvas"), $("hud"), {
       def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
-      role: opts.role, net: opts.net, seat: opts.seat, crew2: opts.crew2, crew: opts.crew, rivals: opts.cup?.rivals, aiLevel: opts.cup?.ai,
+      role: opts.role, net: opts.net, seat: opts.seat, crew2: opts.crew2, crew: opts.crew, rivals: opts.cup?.rivals, diff: opts.cup?.cls || S.settings.diff || "pro",
       onPause: () => pause(), onResume: () => resume(), onError: raceFailed, onQuality: l => toast(`Graphismes ajustés pour rester fluide : ${LABELS[l]}`), onCam: m => { S.settings.cam = m; save(); },
       onFinish: res => { if (opts.role === "host") duo?.link.send({ t: "end", res: { ...res, ghost: null } }); showResults(res, opts, key, boat); },
     });
@@ -641,6 +650,7 @@ function showShop() {
 
 // ---------- rivières ----------
 function showRivers(tab) {
+  renderDiff();
   tab = tab || showRivers.tab || "celebres"; showRivers.tab = tab;
   document.querySelectorAll("#rivers-tab button").forEach(b => { b.classList.toggle("on", b.dataset.v === tab); b.onclick = () => showRivers(b.dataset.v); });
   const S = state(), el = $("rivers-list");
@@ -671,17 +681,18 @@ function cupRivals(cup) { // toujours les 5 mêmes rivaux pour une coupe donnée
   return out;
 }
 const cupOpen = k => { const S = state(); return k < 2 || Object.keys(S.cups?.[CUPS[k - 1].id] || {}).length > 0; };
+// Balade, Compétition et Élite ouvertes d'emblée ; Légende après un trophée en Élite, Miroir après un trophée en Légende
 const classOpen = c => {
   const S = state(), got = cls => CUPS.some(cu => S.cups?.[cu.id]?.[cls]);
-  return c === "balade" || (c === "pro" && got("balade")) || (c === "elite" && CUPS.some(cu => S.cups?.[cu.id]?.pro === 1));
+  return c === "legende" ? got("elite") : c === "miroir" ? got("legende") : true;
 };
 function showCups() {
   const S = state(); S.cups ||= {};
   let cls = showCups.cls || S.cupCls || "balade"; if (!classOpen(cls)) cls = "balade";
-  $("cup-class").innerHTML = CUP_CLASSES.map(c => `<button data-v="${c.id}" class="${c.id === cls ? "on" : ""}" ${classOpen(c.id) ? "" : "disabled"}>${classOpen(c.id) ? "" : "🔒 "}${c.name}</button>`).join("");
+  $("cup-class").innerHTML = CUP_CLASSES.map(c => `<button data-v="${c.id}" class="${c.id === cls ? "on" : ""}" ${classOpen(c.id) ? "" : "disabled"}>${classOpen(c.id) ? c.icon : "🔒"} ${c.name}</button>`).join("");
   $("cup-class").querySelectorAll("button").forEach(b => b.onclick = () => { if (b.disabled) return; showCups.cls = S.cupCls = b.dataset.v; save(); showCups(); });
-  const C = CUP_CLASSES.find(c => c.id === cls);
-  $("cup-class-note").textContent = { balade: "Rivaux tranquilles. Un trophée en Balade débloque la classe Compétition.", pro: "Rivaux rapides, gouttes ×1,5. Une coupe d'or en Compétition débloque l'Élite.", elite: "Rivaux redoutables, gouttes ×2,2. Seuls les meilleurs pagayeurs y décrochent l'or." }[cls];
+  const C = diffById(cls);
+  $("cup-class-note").textContent = C.note;
   const el = $("cups-list");
   el.innerHTML = CUPS.map((cu, k) => {
     const open = cupOpen(k), got = S.cups[cu.id] || {};
@@ -689,19 +700,20 @@ function showCups() {
     return `<article class="boat-card cup-card r-${cu.tone} ${open ? "" : "locked"}"><div class="art cup-art">${rivers.map((d, j) => `<canvas data-c="${k}" data-j="${j}"></canvas>`).join("")}<span class="cup-icon">${cu.icon}</span><span class="rar">${got[cls] ? TROPHY[got[cls]] + " " + C.name : C.name}</span></div><div class="txt">
       <h3>${cu.name}</h3><p class="muted small">${cu.blurb}</p>
       <ol class="cup-rivers">${rivers.map(d => `<li>${BIOMES[d.biome || "foret"].emoji} ${esc(d.name)}</li>`).join("")}</ol>
-      <div class="cup-trophies">${CUP_CLASSES.map(c => `<span title="${c.name}" class="${got[c.id] ? "on" : ""}">${got[c.id] ? TROPHY[got[c.id]] : "·"}<small>${c.name}</small></span>`).join("")}</div>
+      <div class="cup-trophies">${CUP_CLASSES.map(c => `<span title="${c.name}" class="${got[c.id] ? "on" : ""}">${got[c.id] ? TROPHY[got[c.id]] : "·"}<small>${c.short || c.name}</small></span>`).join("")}</div>
       <div class="row">${open ? `<button class="btn small" data-cup="${k}">Lancer la coupe</button>` : `<span class="muted small">🔒 Gagne un trophée dans la ${CUPS[k - 1].name}</span>`}</div></div></article>`;
   }).join("");
   requestAnimationFrame(() => el.querySelectorAll("canvas[data-c]").forEach(cv => thumb(cv, presetById(CUPS[+cv.dataset.c].rivers[+cv.dataset.j]), {})));
   el.querySelectorAll("[data-cup]").forEach(b => b.onclick = () => startCup(CUPS[+b.dataset.cup], C));
 }
 function startCup(cu, C) {
-  const cup = { id: cu.id, name: cu.name, icon: cu.icon, cls: C.id, clsName: C.name, ai: C.ai, coins: C.coins, rivers: cu.rivers, rivals: cupRivals(cu), i: 0, pts: {}, last: {} };
+  const cup = { id: cu.id, name: cu.name, icon: cu.icon, cls: C.id, clsName: C.name, mirror: !!C.mirror, coins: C.coins, rivers: cu.rivers, rivals: cupRivals(cu), i: 0, pts: {}, last: {} };
   cupRace(cup);
 }
 function cupRace(cup) {
   stopRace();
-  startRace({ def: presetById(cup.rivers[cup.i]), mode: "race", from: "coupes", cup });
+  const d = presetById(cup.rivers[cup.i]);
+  startRace({ def: cup.mirror ? mirrorDef(d) : d, mode: "race", from: "coupes", cup });
   toast(`${cup.icon} ${cup.name} · ${cup.clsName} · course ${cup.i + 1}/${cup.rivers.length}`);
 }
 function cupStandings(cup, meName) {
@@ -729,12 +741,12 @@ function cupPodium(cup, table) {
   const S = state(); S.cups ||= {};
   const rank = table.findIndex(r => r.me) + 1, trophy = rank <= 3 ? rank : 0;
   const prev = S.cups[cup.id]?.[cup.cls], idx = CUPS.findIndex(c => c.id === cup.id);
-  const was = [idx + 1 < CUPS.length && cupOpen(idx + 1), classOpen("pro"), classOpen("elite")];
+  const was = [idx + 1 < CUPS.length && cupOpen(idx + 1), classOpen("legende"), classOpen("miroir")];
   const better = trophy && (!prev || trophy < prev);
   if (better) (S.cups[cup.id] ||= {})[cup.cls] = trophy;
   const bonus = trophy ? Math.round([500, 300, 200][trophy - 1] * cup.coins) : Math.round(60 * cup.coins);
   addCoins(bonus); save();
-  const news = [idx + 1 < CUPS.length && !was[0] && cupOpen(idx + 1) && `${CUPS[idx + 1].icon} ${CUPS[idx + 1].name} débloquée !`, !was[1] && classOpen("pro") && "Classe Compétition débloquée !", !was[2] && classOpen("elite") && "Classe Élite débloquée !"].filter(Boolean);
+  const news = [idx + 1 < CUPS.length && !was[0] && cupOpen(idx + 1) && `${CUPS[idx + 1].icon} ${CUPS[idx + 1].name} débloquée !`, !was[1] && classOpen("legende") && "👑 Niveau Légende débloqué !", !was[2] && classOpen("miroir") && "🪞 Niveau Miroir débloqué !"].filter(Boolean);
   const pod = [table[1], table[0], table[2]].map((r, j) => `<div class="pod p${[2, 1, 3][j]} ${r.me ? "me" : ""}"><span class="who"><i class="dot" style="background:${r.c}"></i>${esc(r.n)}</span><span class="pts">${r.p} pts</span><div class="step">${[2, 1, 3][j]}</div></div>`).join("");
   $("results-panel").className = "panel wide results" + (trophy === 1 ? " win" : "");
   $("results-panel").innerHTML = `<p class="eyebrow">${cup.icon} ${esc(cup.name)} · ${esc(cup.clsName)}</p>

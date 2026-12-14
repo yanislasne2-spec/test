@@ -1,5 +1,5 @@
 // Géométrie d'une rivière : tracé lissé, largeur, courant, rapides, rochers, portes, hauteurs.
-import { PRESETS, todayStr } from "./data.js?v=15";
+import { PRESETS, todayStr } from "./data.js?v=16";
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -344,3 +344,5 @@ export function thumb(canvas, def, opt = {}) {
   drawCourse2D(ctx, C, T, { bank: bc.bank, water: bc.water, ...opt });
   return C;
 }
+// la même rivière vue dans un miroir (niveau Miroir des championnats)
+export function mirrorDef(d) { return { ...d, pts: d.pts.map(([x, y]) => [1000 - x, y]), name: d.name + " · Miroir", mirror: 1 }; }
