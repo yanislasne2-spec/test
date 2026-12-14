@@ -1,8 +1,8 @@
 // Vie du parcours : bêtes, geysers, bombes volcaniques et veines de courant (boost).
 // Chaque biome a ses habitants : grenouilles et poissons en forêt, crocodiles et dauphins
 // sous les tropiques, geysers de lave et bombes volcaniques sur la rivière de lave.
-import { THREE } from "./world.js?v=14";
-import { pointAtS, rng } from "./course.js?v=14";
+import { THREE } from "./world.js?v=15";
+import { pointAtS, rng } from "./course.js?v=15";
 
 const TAU = Math.PI * 2;
 const lam = c => new THREE.MeshLambertMaterial({ color: c });
@@ -70,7 +70,7 @@ function chevronTex(color) {
 export class Fauna {
   constructor(race) {
     this.R = race; const C = this.C = race.C, scene = this.scene = race.scene;
-    const bi = C.def?.biome; this.biome = bi === "lave" || bi === "tropical" ? bi : "foret";
+    const bi = C.def?.biome; this.biome = bi === "lave" || bi === "tropical" ? bi : "foret"; this.noFrogs = bi === "banquise" || bi === "canyon";
     this.lava = this.biome === "lave";
     const r = this.r = rng((C.def?.seed || 7) * 31 + 5);
     this.group = new THREE.Group(); scene.add(this.group);
@@ -110,7 +110,7 @@ export class Fauna {
     }
 
     // grenouilles sur leurs nénuphars, au bord (forêt et tropiques)
-    if (!this.lava) {
+    if (!this.lava && !this.noFrogs) {
       const nF = Math.max(3, Math.round(this.span / 45));
       const colors = this.biome === "tropical" ? ["#2fa4e0", "#ff6a1a", "#f2d22e", "#43c06a"] : ["#5fae3e", "#7bbf47", "#4c8f34"];
       for (let k = 0; k < nF; k++) {

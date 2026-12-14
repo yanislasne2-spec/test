@@ -1,16 +1,16 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=14";
-import { setupRenderer, makeEnv } from "./gfx.js?v=14";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=14";
-import { HULLS, RIVALS, fmt } from "./data.js?v=14";
-import { Fauna } from "./life.js?v=14";
-import { Powers, POWERS } from "./powers.js?v=14";
-import { PADS, PARTNER } from "./net.js?v=14";
-import { Post } from "./post.js?v=14";
-import { Wake } from "./wake.js?v=14";
-import { SKINS } from "./skins.js?v=14";
-import { music, themeFor, audioPrefs, saveAudio } from "./music.js?v=14";
-import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=14";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=15";
+import { setupRenderer, makeEnv } from "./gfx.js?v=15";
+import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=15";
+import { HULLS, RIVALS, fmt } from "./data.js?v=15";
+import { Fauna } from "./life.js?v=15";
+import { Powers, POWERS, SPEEDY } from "./powers.js?v=15";
+import { PADS, PARTNER } from "./net.js?v=15";
+import { Post } from "./post.js?v=15";
+import { Wake } from "./wake.js?v=15";
+import { SKINS } from "./skins.js?v=15";
+import { music, themeFor, audioPrefs, saveAudio } from "./music.js?v=15";
+import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=15";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -175,11 +175,12 @@ export class Race {
       this.scene.add(b.mesh); boats.push(b); return b;
     };
     const ai = (n) => {
-      const r = rng((C.def.seed || 1) * 13 + 7), names = RIVALS.slice();
+      const r0 = rng((C.def.seed || 1) * 13 + 7), names = (o.rivals || RIVALS).slice(); // championnat : toujours les mêmes rivaux
       const hulls = this.mode === "sprint" ? ["descente", "mer", "descente", "vaa"] : ["slalom", "descente", "canoe", "slalom", "descente", "canoe", "sitontop"];
       const out = [];
       for (let k = 0; k < n; k++) {
-        const [name, col] = names.splice(Math.floor(r() * names.length), 1)[0];
+        const [name, col] = names.splice(o.rivals ? 0 : Math.floor(r0() * names.length), 1)[0];
+        const r = o.rivals ? rng(name.charCodeAt(0) * 131 + name.length * 17 + 3) : r0; // en championnat, chaque rival garde son kayak d'une course à l'autre
         const cfg = { hull: hulls[k % hulls.length], name, num: String(10 + k), stripe: r() < .5,
           colors: { hull: col, deck: r() < .5 ? "#F4F1EA" : col, stripe: "#1E2428", vest: ["#FFC83D", "#F0553A", "#2BD4C4", "#F4F1EA"][k % 4], helmet: ["#F4F1EA", "#1E2428", "#FF7A1A"][k % 3], paddle: "#1E2428" } };
         // les rivaux portent souvent un skin du catalogue (même tirage chez tous les joueurs)
@@ -734,7 +735,7 @@ export class Race {
     if (b.wakeWave > .05) cam.position.y += Math.sin(this.t * 8.5 + b.z * .7) * .05 * b.wakeWave;
     if (f > .4) { cam.position.y += Math.sin(this.t * 23) * .006 * f; cam.rotateZ(Math.sin(this.t * 17) * .004 * f); }
     // la FOV s'ouvre avec la vitesse : effet tunnel quand on file
-    const fov = 72 + 16 * Math.pow(Math.min(1.2, f), 1.2) + (b.sprinting ? 4 : 0) + (b.boost > 0 ? 7 : 0) + (b.pow && b.pow !== "orage" ? 7 : 0);
+    const fov = 72 + 16 * Math.pow(Math.min(1.2, f), 1.2) + (b.sprinting ? 4 : 0) + (b.boost > 0 ? 7 : 0) + (SPEEDY(b.pow) ? 7 : 0);
     v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
     cam.fov = v.fov; cam.updateProjectionMatrix();
   }
@@ -768,7 +769,7 @@ export class Race {
       cam.position.x += Math.sin(this.t * 19.3) * .018 * q; cam.position.y += Math.sin(this.t * 23.7 + 1) * .022 * q;
       cam.rotateZ(Math.sin(this.t * 2.3) * .012 * q);
     }
-    const fov = (far ? 58 : 60) + 24 * Math.pow(Math.min(1.2, f), 1.25) + (b.sprinting ? 5 : 0) + (b.boost > 0 ? 9 : 0) + (b.pow && b.pow !== "orage" ? 10 : 0);
+    const fov = (far ? 58 : 60) + 24 * Math.pow(Math.min(1.2, f), 1.25) + (b.sprinting ? 5 : 0) + (b.boost > 0 ? 9 : 0) + (SPEEDY(b.pow) ? 10 : 0);
     v.fov = (v.fov || fov) + (fov - (v.fov || fov)) * Math.min(1, 4 * dt);
     cam.fov = v.fov; cam.updateProjectionMatrix();
   }
@@ -873,7 +874,7 @@ export class Race {
     if (m.t === "ready") this.netReady = true;
     else if (m.t === "s") { this.snap = m; this.snapAt = performance.now(); }
     else if (m.t === "say" && this.puppet) { const v = this.views[0]; if (v) m.m ? this.msg(v, m.text, m.cls, m.dur, true) : this.sub(v, m.text, m.cls, m.dur, true); }
-    else if (m.t === "fx" && this.puppet) { if (m.k === "bomb") this.fauna?.dropBomb(m); }
+    else if (m.t === "fx" && this.puppet) { if (m.k === "bomb") this.fauna?.dropBomb(m); if (m.k === "trap") this.powers?.netTrap(m.i); }
   }
   netFx(m) { if (this.role === "host") this.net?.send({ t: "fx", ...m }); }
   netState() {
@@ -1088,7 +1089,7 @@ export class Race {
   // lignes de vitesse sur les bords de l'écran (vitesse de pointe, boost, pouvoir)
   speedLines(v, dt) {
     const cv = v.speedCv; if (!cv) return;
-    const b = v.boat, want = Math.min(1, clamp(((b.spdF || 0) - .7) / .45, 0, 1) + (b.boost > 0 ? .55 : 0) + (b.pow && b.pow !== "orage" ? .7 : 0));
+    const b = v.boat, want = Math.min(1, clamp(((b.spdF || 0) - .7) / .45, 0, 1) + (b.boost > 0 ? .55 : 0) + (SPEEDY(b.pow) ? .7 : 0));
     v.slK = (v.slK || 0) + (want - (v.slK || 0)) * Math.min(1, 4 * dt);
     const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
     const ctx = cv.getContext("2d");

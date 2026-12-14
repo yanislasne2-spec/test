@@ -1,11 +1,11 @@
 // Monde 3D : biomes, ciel nuageux, montagnes, terrain texturé, eau (ou lave) animée, végétation dense,
 // décor d'événement (arches gonflables, tribunes et public, drapeaux, ponton, stands) et vie (oiseaux).
-import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=14";
-import { rng, pointAtS } from "./course.js?v=14";
-import { hullProp } from "./boat3d.js?v=14";
+import { THREE, col, M4, merge, paint, canvasTex, textTex, DISPLAY, blobTex } from "./gfx.js?v=15";
+import { rng, pointAtS } from "./course.js?v=15";
+import { hullProp } from "./boat3d.js?v=15";
 
 export { THREE, textTex };
-export { makeBoat } from "./boat3d.js?v=14";
+export { makeBoat } from "./boat3d.js?v=15";
 
 // ---------- biomes ----------
 export const BIOME_LOOKS = {
@@ -32,6 +32,51 @@ export const BIOME_LOOKS = {
     bed: "#d9c690", mud: "#ead7a2", grass: "#2e8034", grass2: "#5ea83c", rock: "#8f8a78", sand: "#f2e1ab", snow: "#2f8a35",
     trees: [["palm", .62], ["broad", .2], ["bush", .18]], density: 1.1, mtnNear: "#2f6e3e", mtnFar: "#6aa38a", snowLine: 2, clouds: "#ffffff", cloudN: 18, cloudAmt: .45,
     spray: "#ffffff", rockCol: "#7a7466", moss: "#4c8a3a", beach: true, tuft: ["#3d8f2c", "#a3d65a"], flowers: ["#ff3d6e", "#ffd23d", "#ff8a1a", "#ffffff"], reeds: true, birds: "#f4f4f4",
+  },
+  banquise: {
+    skyTop: "#3f7cc4", skyHor: "#dcecf5", sun: "#fff2e0", sunDir: [-.6, .24, .45], fog: "#d4e4ee", fogNear: 140, fogFar: 900,
+    hemiSky: "#e6f2ff", hemiGround: "#9cb2c4", hemiI: 1.25, sunI: 2.3,
+    deep: "#0a3350", shal: "#3c9cc2", foam: "#ffffff", lava: 0,
+    bed: "#38536a", mud: "#c9d7e1", grass: "#eef3f7", grass2: "#d2dfea", rock: "#5d6b78", sand: "#e2eaf0", snow: "#ffffff",
+    trees: [["snowfir", 1]], density: .75, mtnNear: "#8da2b4", mtnFar: "#b4c6d4", snowLine: .05, clouds: "#ffffff", cloudN: 14, cloudAmt: .5,
+    spray: "#ffffff", rockCol: "#66737f", moss: "#f4f8fb", tuft: ["#a9b48a", "#e2e8d4"], flowers: null, reeds: false, birds: "#2a2a2a",
+    mist: "#f2f7fa", fall: { c: ["#ffffff", "#eef6ff"], n: 700, size: .12, vy: -1.1, sway: .5, area: 70, h: 22 }, ice: true, noFrogs: true,
+  },
+  canyon: {
+    skyTop: "#3577c4", skyHor: "#f2d6b2", sun: "#fff0d0", sunDir: [.45, .5, -.35], fog: "#e8cca8", fogNear: 170, fogFar: 1000,
+    hemiSky: "#ffe6c8", hemiGround: "#a65a32", hemiI: 1.1, sunI: 2.9,
+    deep: "#1d6660", shal: "#5fb39a", foam: "#fff6e8", lava: 0,
+    bed: "#7a5034", mud: "#a8623c", grass: "#c58552", grass2: "#d8a468", rock: "#b04e2e", sand: "#e0ae76", snow: "#c58552",
+    trees: [["saguaro", .42], ["drybush", .43], ["joshua", .15]], density: .55, mtnNear: "#a24c2c", mtnFar: "#c98c6c", snowLine: 2, clouds: "#fff3e6", cloudN: 8, cloudAmt: .25,
+    spray: "#fff6e8", rockCol: "#a4553a", moss: "#c07a4a", tuft: ["#8f8244", "#d8c27a"], flowers: ["#ff5a7a", "#ffd23d"], reeds: true, birds: "#2a2018",
+    motes: "#ffe0b0", mesas: true, noFrogs: true,
+  },
+  marais: {
+    skyTop: "#070b24", skyHor: "#34365e", sun: "#dfe8ff", sunDir: [.35, .32, .5], fog: "#1a2236", fogNear: 55, fogFar: 520,
+    hemiSky: "#7080c0", hemiGround: "#1a281e", hemiI: .95, sunI: 1.05,
+    deep: "#0b1d1a", shal: "#2e5a44", foam: "#cfe8d8", lava: 0,
+    bed: "#1a221b", mud: "#2c3122", grass: "#2b4a2a", grass2: "#3e5e2e", rock: "#4a4e48", sand: "#4a4532", snow: "#2b4a2a",
+    trees: [["willow", .5], ["cypress", .5]], density: 1, mtnNear: "#1c2734", mtnFar: "#2a3350", snowLine: 2, clouds: "#3c4268", cloudN: 10, cloudAmt: .45,
+    spray: "#d8efe4", rockCol: "#4a4e48", moss: "#3f6a32", tuft: ["#2c5628", "#5e8a3e"], flowers: ["#c9b8ff", "#ffffff"], reeds: true, birds: null,
+    mist: "#7f92ad", fireflies: true, night: true, lanterns: true,
+  },
+  automne: {
+    skyTop: "#3a74bd", skyHor: "#f2dcc0", sun: "#ffd49a", sunDir: [-.55, .28, .42], fog: "#e4cfb6", fogNear: 130, fogFar: 900,
+    hemiSky: "#ffe6cc", hemiGround: "#6a4a26", hemiI: 1.1, sunI: 2.7,
+    deep: "#163c42", shal: "#4c8874", foam: "#f6f1e6", lava: 0,
+    bed: "#3c382c", mud: "#685034", grass: "#868a38", grass2: "#b88f3c", rock: "#787369", sand: "#bca677", snow: "#f3f6f8",
+    trees: [["maple", .45], ["goldbirch", .3], ["pine", .25]], density: 1, mtnNear: "#6a5a3a", mtnFar: "#8a8f9c", snowLine: .6, clouds: "#fff4e6", cloudN: 14, cloudAmt: .45,
+    spray: "#f6f1e6", rockCol: "#77736a", moss: "#8a7a3a", tuft: ["#8a7a30", "#d0a84a"], flowers: ["#ffffff", "#b78cf2"], reeds: true, birds: "#2a2a2a",
+    mist: "#f4e8da", fall: { c: ["#e8742a", "#d9481f", "#f2b13a", "#b8461e"], n: 260, size: .2, vy: -.9, sway: 1.4, area: 60, h: 14 }, harvest: true,
+  },
+  sakura: {
+    skyTop: "#5288d2", skyHor: "#f4e2ea", sun: "#fff1e8", sunDir: [-.4, .5, .45], fog: "#ecdde6", fogNear: 150, fogFar: 950,
+    hemiSky: "#fff0f6", hemiGround: "#5a6a3a", hemiI: 1.2, sunI: 2.6,
+    deep: "#13505a", shal: "#4cae9c", foam: "#ffffff", lava: 0,
+    bed: "#3a4a40", mud: "#6a5a44", grass: "#5a9a3e", grass2: "#8ab84e", rock: "#80807a", sand: "#d8cba8", snow: "#ffffff",
+    trees: [["cherry", .74], ["bamboo", .2], ["pine", .06]], density: 1, mtnNear: "#6a8a7a", mtnFar: "#a0aac0", snowLine: .42, clouds: "#ffffff", cloudN: 14, cloudAmt: .4,
+    spray: "#ffffff", rockCol: "#77786f", moss: "#5a8a3a", tuft: ["#4a8a32", "#a0cc5a"], flowers: ["#ffb7d0", "#ffffff", "#ff7aa8"], reeds: true, birds: "#2a2a2a",
+    mist: "#f6eef2", fall: { c: ["#ffc2d6", "#ffd9e6", "#f7a8c4", "#ffffff"], n: 320, size: .14, vy: -.7, sway: 1.2, area: 60, h: 14 }, zen: true,
   },
 };
 export function biomeOf(def) { return BIOME_LOOKS[def?.biome] ? def.biome : "foret"; }
@@ -196,6 +241,79 @@ const TREE = {
     [new THREE.SphereGeometry(.09, 5, 4), "#ff6a1a", M4(1.25, 4.3, 0)],
     [new THREE.SphereGeometry(.07, 5, 4), "#ff6a1a", M4(-.95, 3.15, .4)],
   ]),
+  // ---------- biomes ajoutés ----------
+  snowfir: () => merge([
+    [new THREE.CylinderGeometry(.14, .26, 2.2, 6), "#4a3426", M4(0, 1.1)],
+    ...Array.from({ length: 6 }, (_, k) => [jitter(new THREE.ConeGeometry(1.95 - k * .27, 1.55, 8), .2, 50 + k), ["#1c3f2e", "#21482f", "#1a3a2a"][k % 3], M4(0, 1.9 + k * .9, 0, 0, k * .5)]),
+    ...Array.from({ length: 6 }, (_, k) => [jitter(new THREE.ConeGeometry(1.75 - k * .25, .7, 8), .25, 60 + k), "#f4f8fb", M4(0, 2.45 + k * .9, 0, 0, k * .5 + .2)]),
+    [new THREE.ConeGeometry(.35, .8, 6), "#f4f8fb", M4(0, 7.3)],
+  ]),
+  saguaro: () => {
+    const g = "#4e7a3c", g2 = "#5e8c46";
+    const rib = h => paint(new THREE.CylinderGeometry(.34, .38, h, 12, 4), (c, x, y, z) => c.set(Math.floor((Math.atan2(z, x) + 3.2) / .52) % 2 ? g : g2));
+    return merge([
+      [rib(5.2), null, M4(0, 2.6)], [new THREE.SphereGeometry(.34, 12, 8), g2, M4(0, 5.2)],
+      [rib(1), null, M4(.75, 2.2, 0, 0, 0, Math.PI / 2)], [rib(1.8), null, M4(1.2, 3, 0)], [new THREE.SphereGeometry(.34, 10, 8), g2, M4(1.2, 3.9)],
+      [rib(.8), null, M4(-.65, 2.9, 0, 0, 0, Math.PI / 2)], [rib(1.3), null, M4(-1, 3.5, 0)], [new THREE.SphereGeometry(.34, 10, 8), g2, M4(-1, 4.15)],
+      [new THREE.SphereGeometry(.12, 6, 5), "#ffd0e0", M4(0, 5.52)], [new THREE.SphereGeometry(.1, 6, 5), "#ffe36a", M4(1.2, 4.2)],
+    ]);
+  },
+  drybush: () => merge([
+    [jitter(new THREE.IcosahedronGeometry(.9, 1), .4, 70), "#8a7a44", M4(0, .45, 0, 0, 0, 0, 1.3, .6, 1.3)],
+    [jitter(new THREE.IcosahedronGeometry(.6, 1), .4, 71), "#a08a4a", M4(.6, .5, .3)],
+    [jitter(new THREE.IcosahedronGeometry(.55, 1), .4, 72), "#6f6a3a", M4(-.5, .45, -.3)],
+  ]),
+  joshua: () => {
+    const bark = "#6a5a44", leaf = "#5f7a3a", parts = [[new THREE.CylinderGeometry(.22, .34, 2.6, 7), bark, M4(0, 1.3)]];
+    for (const [x, y, z, rz, rx] of [[.7, 3, 0, -.7, 0], [-.6, 3.2, .3, .6, .2], [.1, 3.6, -.6, 0, -.6], [0, 3.1, .55, 0, .5]]) {
+      parts.push([new THREE.CylinderGeometry(.12, .18, 1.6, 6), bark, M4(x * .55, y - .55, z * .55, rx, 0, rz)]);
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; parts.push([new THREE.ConeGeometry(.07, .9, 3), leaf, M4(x + Math.cos(a) * .15, y + .25, z + Math.sin(a) * .15, Math.sin(a) * .9, 0, -Math.cos(a) * .9)]); }
+    }
+    return merge(parts);
+  },
+  willow: () => {
+    const parts = [[new THREE.CylinderGeometry(.28, .5, 3.4, 8), "#4a3a2a", M4(0, 1.7)], [jitter(new THREE.IcosahedronGeometry(2.1, 1), .25, 80), "#4f7a34", M4(0, 4.4, 0, 0, 0, 0, 1.2, .75, 1.2)]];
+    for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28 + (k % 2) * .2, R = 1.9 + (k % 3) * .3, L = 2.6 + (k % 4) * .5; parts.push([new THREE.ConeGeometry(.42, L, 5, 1, true), ["#5c8a3a", "#6c9a44", "#4c7a30"][k % 3], M4(Math.cos(a) * R, 4.3 - L / 2, Math.sin(a) * R, Math.PI)]); }
+    return merge(parts);
+  },
+  cypress: () => {
+    const parts = [[new THREE.CylinderGeometry(.22, .85, 6, 8), "#5a4636", M4(0, 3)]];
+    for (let k = 0; k < 4; k++) parts.push([jitter(new THREE.IcosahedronGeometry(1.3 - k * .15, 1), .3, 90 + k), ["#3a5a2c", "#44662f", "#36522a"][k % 3], M4((k % 2 - .5) * .9, 5.4 + k * .9, (k % 3 - 1) * .5, 0, 0, 0, 1.4, .5, 1.4)]);
+    for (let k = 0; k < 8; k++) { const a = k * .8; parts.push([new THREE.ConeGeometry(.16, 1.5, 4, 1, true), "#8a9a7a", M4(Math.cos(a) * 1.3, 4.7, Math.sin(a) * 1.3, Math.PI)]); }
+    return merge(parts);
+  },
+  maple: () => merge([
+    [new THREE.CylinderGeometry(.2, .36, 3.2, 7), "#4f3626", M4(0, 1.6)],
+    [new THREE.CylinderGeometry(.08, .14, 1.6, 5), "#4f3626", M4(.55, 3.2, 0, 0, 0, -.7)],
+    [jitter(new THREE.IcosahedronGeometry(1.8, 1), .25, 101), "#d9481f", M4(0, 4.5, 0, 0, 0, 0, 1.1, .85, 1.1)],
+    [jitter(new THREE.IcosahedronGeometry(1.35, 1), .25, 102), "#ef7a22", M4(1.2, 4.9, .4)],
+    [jitter(new THREE.IcosahedronGeometry(1.25, 1), .25, 103), "#c23a1a", M4(-1.1, 4, -.5)],
+    [jitter(new THREE.IcosahedronGeometry(1.1, 1), .25, 104), "#f2a03a", M4(.2, 5.6, -.6)],
+    [jitter(new THREE.IcosahedronGeometry(1, 1), .25, 105), "#e0601e", M4(-.4, 4.6, 1.1)],
+  ]),
+  goldbirch: () => merge([
+    [paint(new THREE.CylinderGeometry(.13, .2, 5, 7, 8), (c, x, y) => c.set(Math.sin(y * 7.3 + x * 20) > .82 ? "#2a2622" : "#ece8dc")), null, M4(0, 2.5)],
+    [jitter(new THREE.IcosahedronGeometry(1.2, 1), .3, 111), "#f2c23a", M4(0, 5.2, 0, 0, 0, 0, .9, 1.2, .9)],
+    [jitter(new THREE.IcosahedronGeometry(.95, 1), .3, 112), "#ffd84a", M4(.6, 4.4, .3)],
+    [jitter(new THREE.IcosahedronGeometry(.9, 1), .3, 113), "#e8a92a", M4(-.5, 4.1, -.3)],
+  ]),
+  cherry: () => merge([
+    [new THREE.CylinderGeometry(.18, .34, 2.6, 7), "#4a3028", M4(0, 1.3)],
+    [new THREE.CylinderGeometry(.08, .15, 2, 5), "#4a3028", M4(.7, 2.8, 0, 0, 0, -.9)], [new THREE.CylinderGeometry(.08, .15, 2, 5), "#4a3028", M4(-.6, 2.9, .3, .3, 0, .9)],
+    [jitter(new THREE.IcosahedronGeometry(1.6, 1), .3, 121), "#f7b6cf", M4(0, 4, 0, 0, 0, 0, 1.3, .7, 1.3)],
+    [jitter(new THREE.IcosahedronGeometry(1.2, 1), .3, 122), "#ffd0e0", M4(1.5, 3.8, .3, 0, 0, 0, 1.1, .75, 1.1)],
+    [jitter(new THREE.IcosahedronGeometry(1.1, 1), .3, 123), "#f29ab8", M4(-1.4, 3.9, -.2, 0, 0, 0, 1.1, .75, 1.1)],
+    [jitter(new THREE.IcosahedronGeometry(1, 1), .3, 124), "#ffe4ee", M4(.3, 4.7, -.8)],
+  ]),
+  bamboo: () => {
+    const parts = [];
+    for (let k = 0; k < 7; k++) {
+      const a = k * 2.4, r0 = .25 + (k % 3) * .22, x = Math.cos(a) * r0, z = Math.sin(a) * r0, h = 6 + (k % 4) * 1.1;
+      parts.push([paint(new THREE.CylinderGeometry(.07, .08, h, 6, 8), (c, xx, y) => c.set(Math.abs(((y + h / 2) % .9) - .45) < .05 ? "#8aa84a" : "#5f8f3a")), null, M4(x, h / 2, z, (z) * .05, 0, -x * .05)]);
+      for (let j = 0; j < 4; j++) { const b = j * 1.6 + k; parts.push([new THREE.ConeGeometry(.12, .9, 3), "#6faa44", M4(x + Math.cos(b) * .35, h - .3 - j * .5, z + Math.sin(b) * .35, Math.sin(b) * 1.2, 0, -Math.cos(b) * 1.2, 1, 1, .2)]); }
+    }
+    return merge(parts);
+  },
 };
 // versions simplifiées (10 fois moins de triangles) pour les arbres lointains
 const TREE_LO = {
@@ -204,6 +322,16 @@ const TREE_LO = {
   broad: () => merge([[new THREE.CylinderGeometry(.2, .36, 3.2, 5), "#5d432f", M4(0, 1.6)], [new THREE.IcosahedronGeometry(2.3, 0), "#4d8a36", M4(0, 4.7, 0, 0, 0, 0, 1.05, .85, 1.05)], [new THREE.IcosahedronGeometry(1.3, 0), "#5f9e3e", M4(.9, 5.4, .3)]]),
   birch: () => merge([[new THREE.CylinderGeometry(.13, .2, 5, 5), "#e4e0d4", M4(0, 2.5)], [new THREE.IcosahedronGeometry(1.45, 0), "#92c040", M4(0, 4.9, 0, 0, 0, 0, 1, 1.15, 1)]]),
   bush: () => merge([[new THREE.IcosahedronGeometry(1.35, 0), "#3a9640", M4(0, .7, 0, 0, 0, 0, 1.35, .75, 1.35)]]),
+  snowfir: () => merge([[new THREE.CylinderGeometry(.14, .26, 2.2, 5), "#4a3426", M4(0, 1.1)], [new THREE.ConeGeometry(1.95, 3.4, 7), "#1e4430", M4(0, 3.3)], [new THREE.ConeGeometry(1.5, 1, 7), "#f4f8fb", M4(0, 4.4)], [new THREE.ConeGeometry(1.2, 3, 7), "#21482f", M4(0, 5.6)], [new THREE.ConeGeometry(.7, 1.4, 6), "#f4f8fb", M4(0, 7)]]),
+  saguaro: () => merge([[new THREE.CylinderGeometry(.34, .38, 5.4, 6), "#527e3e", M4(0, 2.7)], [new THREE.CylinderGeometry(.3, .3, 1.8, 5), "#527e3e", M4(1.2, 3.1)], [new THREE.CylinderGeometry(.3, .3, 1.3, 5), "#527e3e", M4(-1, 3.5)]]),
+  drybush: () => merge([[new THREE.IcosahedronGeometry(.95, 0), "#86784a", M4(0, .45, 0, 0, 0, 0, 1.4, .6, 1.4)]]),
+  joshua: () => merge([[new THREE.CylinderGeometry(.22, .34, 3, 5), "#6a5a44", M4(0, 1.5)], [new THREE.IcosahedronGeometry(.6, 0), "#5f7a3a", M4(.6, 3.3)], [new THREE.IcosahedronGeometry(.6, 0), "#5f7a3a", M4(-.5, 3.5, .3)]]),
+  willow: () => merge([[new THREE.CylinderGeometry(.28, .5, 3.4, 5), "#4a3a2a", M4(0, 1.7)], [new THREE.ConeGeometry(2.6, 4.2, 8, 1, true), "#5a8a3a", M4(0, 3.6)], [new THREE.IcosahedronGeometry(2, 0), "#4f7a34", M4(0, 4.6, 0, 0, 0, 0, 1.2, .6, 1.2)]]),
+  cypress: () => merge([[new THREE.CylinderGeometry(.22, .85, 6, 5), "#5a4636", M4(0, 3)], [new THREE.IcosahedronGeometry(1.6, 0), "#3e5e2e", M4(0, 6, 0, 0, 0, 0, 1.3, .8, 1.3)]]),
+  maple: () => merge([[new THREE.CylinderGeometry(.2, .36, 3.2, 5), "#4f3626", M4(0, 1.6)], [new THREE.IcosahedronGeometry(2.3, 0), "#de5a22", M4(0, 4.7, 0, 0, 0, 0, 1.05, .85, 1.05)], [new THREE.IcosahedronGeometry(1.3, 0), "#f09a36", M4(.9, 5.4, .3)]]),
+  goldbirch: () => merge([[new THREE.CylinderGeometry(.13, .2, 5, 5), "#e4e0d4", M4(0, 2.5)], [new THREE.IcosahedronGeometry(1.45, 0), "#f2c23a", M4(0, 4.9, 0, 0, 0, 0, 1, 1.15, 1)]]),
+  cherry: () => merge([[new THREE.CylinderGeometry(.18, .34, 2.6, 5), "#4a3028", M4(0, 1.3)], [new THREE.IcosahedronGeometry(2.1, 0), "#f7b6cf", M4(0, 3.9, 0, 0, 0, 0, 1.3, .7, 1.3)]]),
+  bamboo: () => merge([[new THREE.CylinderGeometry(.5, .6, 6.5, 6, 1, true), "#5f8f3a", M4(0, 3.25)], [new THREE.ConeGeometry(1, 1.6, 6), "#6faa44", M4(0, 6.8)]]),
 };
 const TUFT = (c0, c1) => { const parts = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, h = .45 + (k % 3) * .18, g = new THREE.ConeGeometry(.045, h, 3, 1); paint(g, (c, x, y) => c.set(c0).lerp(new THREE.Color(c1), (y + h / 2) / h)); parts.push([g, null, M4(Math.cos(a) * .09, h / 2, Math.sin(a) * .09, Math.sin(a) * .35, 0, -Math.cos(a) * .35)]); } return merge(parts); };
 const REED = () => merge([
@@ -313,7 +441,7 @@ const terrainHook = (B, timeU, lite) => sh => {
   float micro=${lite ? ".5" : "vn(vWP.xz*5.1)*.55+vn(vWP.xz*14.3)*.45"};
   float flat_=smoothstep(.72,.9,vWN.y), land=smoothstep(${B.beach ? "6.5,9." : "2.,4."},vBank);
   // prairie : plaques plus sèches et plus grasses, comme une vraie pelouse de montagne
-  base=mix(base,mix(base*vec3(.8,.98,.84),base*vec3(1.25,1.1,.66),smoothstep(.36,.68,macro)),land*flat_*${B.lava ? ".25" : ".85"});
+  base=mix(base,mix(base*vec3(.8,.98,.84),base*vec3(1.25,1.1,.66),smoothstep(.36,.68,macro)),land*flat_*${B.ice ? ".12" : B.lava ? ".25" : ".85"});
   // roche stratifiée dans les pentes
   float slope=(1.-smoothstep(.5,.8,vWN.y))*smoothstep(1.2,3.,vBank);
   float strata=${lite ? "1." : ".78+.22*sin(vWP.y*2.1+vn(vWP.xz*.12)*7.)+.12*(vn(vec2(vWP.x+vWP.z,vWP.y*4.)*.7)-.5)"};
@@ -347,14 +475,16 @@ export function buildWorld(C, opts = {}) {
 
   // ---------- ciel : dégradé, soleil, voile nuageux qui dérive ----------
   const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: col(B.skyTop) }, hor: { value: col(B.skyHor) }, sunC: { value: col(B.sun) }, sunD: { value: sunDir }, fogC: { value: FOG }, cloudC: { value: col(B.clouds) }, cloudAmt: { value: B.cloudAmt }, uTime: timeU },
+    uniforms: { top: { value: col(B.skyTop) }, hor: { value: col(B.skyHor) }, sunC: { value: col(B.sun) }, sunD: { value: sunDir }, fogC: { value: FOG }, cloudC: { value: col(B.clouds) }, cloudAmt: { value: B.cloudAmt }, uTime: timeU, uNight: { value: B.night ? 1 : 0 } },
     vertexShader: "varying vec3 vP; void main(){ vP=position; vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=vec4(p.xy,p.w*.9999,p.w); }",
-    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 fogC; uniform vec3 cloudC; uniform float cloudAmt; uniform float uTime; varying vec3 vP;
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunC; uniform vec3 sunD; uniform vec3 fogC; uniform vec3 cloudC; uniform float cloudAmt; uniform float uTime; uniform float uNight; varying vec3 vP;
       ${NOISE}
       void main(){ vec3 d=normalize(vP); float t=clamp(d.y,0.,1.);
         vec3 c=mix(hor,top,pow(t,.5));
         float s=max(dot(d,sunD),0.);
-        c+=sunC*(pow(s,1400.)*40.+pow(s,80.)*.6+pow(s,5.)*.16);
+        c+=sunC*(pow(s,1400.)*40.*(1.-uNight*.6)+pow(s,80.)*.6+pow(s,5.)*.16*(1.-uNight*.7));
+        if(uNight>0.&&d.y>0.){ vec3 q=floor(d*380.); float h=fract(sin(dot(q,vec3(12.9898,78.233,37.719)))*43758.5453);
+          float st=step(.9972,h)*(.55+.45*sin(uTime*2.+h*90.))*smoothstep(.02,.25,d.y); c+=vec3(.85,.9,1.)*st*1.6; c+=sunC*pow(s,18.)*.25; }
         if(d.y>0.){
           vec2 uv=d.xz/(d.y+.12)*1.3+vec2(uTime*.006,uTime*.002);
           float cl=fbm(uv)*.62+fbm(uv*2.6+5.)*.38;
@@ -631,7 +761,7 @@ export function buildWorld(C, opts = {}) {
   ridge(R0 + 420, 480, 120, 330, B.mtnFar, B.skyHor, 9, .55);
 
   // volcan
-  const fx = { embers: null, smoke: [], glow: null, mist: [], motes: null };
+  const fx = { embers: null, smoke: [], glow: null, mist: [], motes: null, fall: null, flies: null };
   if (B.volcano) {
     const a = -.7, R = R0 + 260, vx = cx + Math.cos(a) * R, vz = cz + Math.sin(a) * R;
     const vg = new THREE.CylinderGeometry(60, 340, 300, 32, 10, true), vp = vg.attributes.position, vr = rng(4);
@@ -738,13 +868,13 @@ export function buildWorld(C, opts = {}) {
     }), 40, "veg");
   };
   const windMat = liveMat(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), "wind", timeU);
-  scatter(TUFT(B.tuft[0], B.tuft[1]), windMat, B.lava ? 500 : 2600, { t: [B.beach ? 6 : 1.2, 34] }, [.7, 1.5]);
+  scatter(TUFT(B.tuft[0], B.tuft[1]), windMat, B.lava ? 500 : B.ice ? 500 : B.mesas ? 1200 : 2600, { t: [B.beach ? 6 : 1.2, 34] }, [.7, 1.5]);
   if (B.reeds) {
     const reedSpots = { t: [-.4, 1.6], foamMax: .25 };
     scatter(REED(), windMat, B.beach ? 260 : 700, reedSpots, [.7, 1.2]);
   }
   if (B.flowers) scatter(FLOWER(), windMat, 1100, { t: [B.beach ? 9 : 3, 40] }, [.8, 1.4], B.flowers);
-  if (biomeOf(C.def) === "foret") {
+  if (["foret", "automne", "marais"].includes(biomeOf(C.def))) {
     scatter(FERN(), windMat, 500, { t: [6, 45] }, [.8, 1.6]);
     scatter(MUSHROOM(), new THREE.MeshLambertMaterial({ vertexColors: true }), 90, { t: [8, 40] }, [.8, 1.6], null, .2);
   }
@@ -794,6 +924,109 @@ export function buildWorld(C, opts = {}) {
     if (glowG.length) { const gm = new THREE.Mesh(merge(glowG), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.8, 1.2, 1) })); scene.add(gm); }
   }
 
+  // ---------- décors des biomes ajoutés ----------
+  const glowParts = []; // ampoules et lanternes : couleur pure, pour le halo
+  if (B.ice) {
+    // blocs de glace qui dérivent le long des berges, icebergs plus loin dans l'eau calme, igloos, bonhommes de neige, manchots
+    const iceG = []; const n = Math.max(14, Math.round(C.L / 18));
+    for (let k = 0; k < n; k++) {
+      const s0 = r() * C.L, p = pointAtS(C, s0), side = r() < .5 ? -1 : 1, u = side * (p.w - .4 - r() * 1.2), q2 = pointAtS(C, s0, u), sz = .6 + r() * 1.6;
+      const g = jitter(new THREE.IcosahedronGeometry(1, 0), .5, 300 + k); iceG.push([g, r() < .5 ? "#e8f6ff" : "#cfeaf8", M4(q2.x, p.h + sz * .12, q2.z, (r() - .5) * .3, r() * 6, (r() - .5) * .3, sz * 1.3, sz * .45, sz)]);
+    }
+    if (iceG.length) { const im = new THREE.Mesh(merge(iceG), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: "#16304a" })); scene.add(im); }
+    along(Math.max(3, Math.round(sp / 200)), 14, 34, (b) => putM([
+      [new THREE.SphereGeometry(2.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), "#f6fbff", M4(0, 0)],
+      [paint(new THREE.SphereGeometry(2.23, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), (c, x, y, z) => c.set(Math.abs(Math.sin(y * 6)) < .12 || Math.abs(Math.sin(Math.atan2(z, x) * 7 + Math.floor(y * 2) * .7)) < .08 ? "#cfe0ec" : "#f6fbff")), null, M4(0, 0)],
+      [new THREE.CylinderGeometry(.75, .75, 1.6, 12, 1, false, 0, Math.PI), "#eaf4fb", M4(0, .6, 2, Math.PI / 2, Math.PI / 2)],
+      [new THREE.CircleGeometry(.6, 12, 0, Math.PI), "#1c2a36", M4(0, .1, 2.8)],
+    ], b.x, b.y - .1, b.z, b.face));
+    along(Math.max(4, Math.round(sp / 140)), 5, 22, (b) => putM([
+      [new THREE.SphereGeometry(.55, 12, 9), "#ffffff", M4(0, .45)], [new THREE.SphereGeometry(.4, 12, 9), "#ffffff", M4(0, 1.15)], [new THREE.SphereGeometry(.28, 12, 9), "#ffffff", M4(0, 1.7)],
+      [new THREE.ConeGeometry(.06, .35, 6), "#ff7a1a", M4(0, 1.7, .4, Math.PI / 2)], [new THREE.CylinderGeometry(.2, .22, .3, 10), "#1e2428", M4(0, 2.05)], [new THREE.CylinderGeometry(.32, .32, .04, 12), "#1e2428", M4(0, 1.91)],
+      [new THREE.TorusGeometry(.32, .07, 6, 14), "#e8402a", M4(0, 1.45, 0, Math.PI / 2)],
+      [new THREE.CylinderGeometry(.03, .03, .8, 4), "#5a3a26", M4(.55, 1.2, 0, 0, 0, -1)], [new THREE.CylinderGeometry(.03, .03, .8, 4), "#5a3a26", M4(-.55, 1.2, 0, 0, 0, 1)],
+    ], b.x, b.y, b.z, b.face));
+    const peng = [[new THREE.CapsuleGeometry(.22, .4, 4, 10), "#1b1f26", M4(0, .45)], [new THREE.SphereGeometry(.2, 10, 8), "#f4f4f4", M4(0, .42, .08, 0, 0, 0, .9, 1.4, .6)], [new THREE.SphereGeometry(.16, 10, 8), "#1b1f26", M4(0, .9)],
+      [new THREE.ConeGeometry(.05, .16, 6), "#ff9a1a", M4(0, .88, .19, Math.PI / 2)], [new THREE.BoxGeometry(.14, .03, .18), "#ff9a1a", M4(-.08, .02, .05)], [new THREE.BoxGeometry(.14, .03, .18), "#ff9a1a", M4(.08, .02, .05)],
+      [new THREE.SphereGeometry(.035, 6, 5), "#ffffff", M4(-.07, .95, .13)], [new THREE.SphereGeometry(.035, 6, 5), "#ffffff", M4(.07, .95, .13)]];
+    along(Math.max(5, Math.round(sp / 90)), 1.5, 9, (b) => { const m = 2 + Math.floor(r() * 4); for (let k = 0; k < m; k++) { const a = r() * 6.3, d = r() * 1.6; putM(peng, b.x + Math.cos(a) * d, b.y, b.z + Math.sin(a) * d, b.face + (r() - .5) * 1.2); } });
+  }
+  if (B.mesas) {
+    // buttes et mesas en grès stratifié, posées au loin
+    const mesa = []; const R1 = Math.max(sizeX, sizeZ) / 2;
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2 + r() * .3, d = R1 * (.55 + r() * .5), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+      if (bankT(x, z) < 45) continue;
+      const h = 22 + r() * 40, rad = 10 + r() * 22, g = new THREE.CylinderGeometry(rad * (.8 + r() * .15), rad, h, 14, 8); const gp = g.attributes.position, rr = rng(500 + k);
+      for (let i = 0; i < gp.count; i++) { const y = gp.getY(i), j = 1 + (rr() - .5) * .14 + Math.sin(y * .5 + k) * .04; gp.setX(i, gp.getX(i) * j); gp.setZ(i, gp.getZ(i) * j); }
+      g.computeVertexNormals(); paint(g, (c, xx, y) => c.set(["#b4532f", "#c8693c", "#a8482a", "#d68a52", "#b85a34"][Math.floor((y + h / 2) / 3.2) % 5]));
+      mesa.push([g, null, M4(x, yAt(x, z) + h / 2 - 2, z, 0, r() * 6)]);
+      mesa.push([new THREE.CylinderGeometry(rad * (.82), rad * .84, 1.2, 14), "#c98a52", M4(x, yAt(x, z) + h - 1.4, z)]);
+    }
+    if (mesa.length) { const mm = new THREE.Mesh(merge(mesa), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); mm.userData.noCast = true; scene.add(mm); }
+    // éoliennes de ranch
+    along(Math.max(2, Math.round(sp / 260)), 18, 40, (b) => { const parts = [];
+      for (const [lx, lz] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) parts.push([new THREE.CylinderGeometry(.06, .08, 7.4, 5), "#5a4a3a", M4(lx * .55, 3.6, lz * .55, lz * .1, 0, -lx * .1)]);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; parts.push([new THREE.BoxGeometry(.18, 1.3, .03), "#d9d2c4", M4(Math.cos(a) * .75, 7.6 + Math.sin(a) * .75, .35, 0, 0, a - Math.PI / 2)]); }
+      parts.push([new THREE.BoxGeometry(.3, .3, 1.4), "#8a3a2a", M4(0, 7.6, -.4)], [new THREE.BoxGeometry(.04, .9, .9), "#8a3a2a", M4(0, 7.6, -1.2)], [new THREE.CylinderGeometry(1.2, 1.2, .8, 14), "#7a6a5a", M4(1.8, .4, 0)]);
+      putM(parts, b.x, b.y, b.z, b.face); });
+    // crânes de vache et rochers ronds
+    along(Math.max(4, Math.round(sp / 120)), 4, 30, (b) => putM([[jitter(new THREE.IcosahedronGeometry(1.2, 1), .3, 400), "#b8673e", M4(0, .5, 0, 0, 0, 0, 1.2, .7, 1)], [jitter(new THREE.IcosahedronGeometry(.8, 1), .3, 401), "#c47a4a", M4(1.3, .4, .4)]], b.x, b.y, b.z, b.face));
+  }
+  if (B.lanterns) {
+    // cabanes sur pilotis, pontons et lanternes allumées
+    along(Math.max(3, Math.round(sp / 180)), 6, 18, (b) => { const parts = [];
+      for (const [lx, lz] of [[-1.6, -1.4], [1.6, -1.4], [-1.6, 1.4], [1.6, 1.4]]) parts.push([new THREE.CylinderGeometry(.12, .14, 2.4, 6), "#3a2c20", M4(lx, .6, lz)]);
+      parts.push([paint(new THREE.BoxGeometry(3.6, 2.2, 3.2, 1, 6, 1), (c, x, y) => c.set(Math.round((y + 1.1) * 2.7) % 2 ? "#4a3a2a" : "#3e3022")), null, M4(0, 2.9)],
+        [new THREE.BoxGeometry(4.2, .15, 2.1), "#2e3a32", M4(0, 4.3, .85, .62)], [new THREE.BoxGeometry(4.2, .15, 2.1), "#26302a", M4(0, 4.3, -.85, -.62)],
+        [new THREE.BoxGeometry(.8, 1.4, .06), "#1e1812", M4(.6, 2.6, 1.62)], [new THREE.BoxGeometry(4.4, .12, 1.6), "#5a4632", M4(0, 1.78, 2.3)]);
+      putM(parts, b.x, b.y, b.z, b.face);
+      const c = Math.cos(b.face), s2 = Math.sin(b.face), wx = (lx, lz) => [b.x + lx * c + lz * s2, b.z - lx * s2 + lz * c];
+      { const [x, z] = wx(-.6, 1.62); glowParts.push([new THREE.BoxGeometry(.6, .5, .04), "#ffb347", M4(x, b.y + 3, z, 0, b.face)]); }
+    });
+    along(Math.max(8, Math.round(sp / 45)), 1.2, 4, (b) => {
+      put(new THREE.CylinderGeometry(.06, .08, 2.2, 6), "#2c241c", b.x, b.y + 1.1, b.z);
+      put(new THREE.BoxGeometry(.04, .04, .5), "#2c241c", b.x, b.y + 2.15, b.z + .22, b.face);
+      const c = Math.cos(b.face), s2 = Math.sin(b.face);
+      glowParts.push([new THREE.SphereGeometry(.17, 10, 8), "#ffcf6a", M4(b.x + s2 * .45, b.y + 1.95, b.z + c * .45)]);
+      put(new THREE.CylinderGeometry(.2, .14, .1, 8), "#2c241c", b.x + s2 * .45, b.y + 2.16, b.z + c * .45);
+    });
+  }
+  if (B.harvest) {
+    along(Math.max(6, Math.round(sp / 70)), 8, 30, (b) => { const n2 = 1 + Math.floor(r() * 3), parts = [];
+      for (let k = 0; k < n2; k++) parts.push([paint(new THREE.CylinderGeometry(.75, .75, 1.3, 14, 1), (c, x, y, z) => c.set(Math.abs(y) > .6 ? "#d9b060" : (Math.floor((Math.atan2(z, x) + 3.2) * 3) % 2 ? "#e0b85a" : "#cfa64c"))), null, M4(k * 1.7 - 1.5, .75, (k % 2) * .6, Math.PI / 2, k * .5)]);
+      putM(parts, b.x, b.y, b.z, b.face); });
+    along(Math.max(6, Math.round(sp / 60)), 3, 20, (b) => { const n2 = 2 + Math.floor(r() * 4), parts = [];
+      for (let k = 0; k < n2; k++) { const x = (r() - .5) * 2.4, z = (r() - .5) * 2.4, sc = .35 + r() * .3;
+        parts.push([paint(new THREE.SphereGeometry(1, 14, 10), (c, xx, y, zz) => c.set(Math.abs(Math.sin(Math.atan2(zz, xx) * 5)) < .2 ? "#c8551a" : "#ef7a22")), null, M4(x, sc * .7, z, 0, r() * 6, 0, sc, sc * .75, sc)], [new THREE.CylinderGeometry(.04, .06, .2, 5), "#4a5a2a", M4(x, sc * 1.4, z)]); }
+      putM(parts, b.x, b.y, b.z, b.face); });
+    along(Math.max(3, Math.round(sp / 220)), 20, 44, (b) => putM([
+      [paint(new THREE.BoxGeometry(5, 3, 4, 1, 8, 1), (c, x, y) => c.set(Math.round((y + 1.5) * 2.7) % 2 ? "#7a5233" : "#6a4528")), null, M4(0, 1.5)],
+      [new THREE.BoxGeometry(5.8, .2, 2.75), "#8a3a1e", M4(0, 3.55, 1.05, .72)], [new THREE.BoxGeometry(5.8, .2, 2.75), "#7a3018", M4(0, 3.55, -1.05, -.72)],
+      [new THREE.BoxGeometry(4.9, 2.1, 2.1), "#6a4528", M4(0, 3, 0, Math.PI / 4)], [new THREE.BoxGeometry(.5, 1.3, .5), "#5c5c5c", M4(1.4, 4.2, -.6)],
+      [new THREE.BoxGeometry(.9, 1.7, .08), "#3b2a1c", M4(0, .85, 2.02)], [new THREE.BoxGeometry(.8, .7, .08), "#ffe9a8", M4(-1.6, 1.8, 2.02)], [new THREE.BoxGeometry(.8, .7, .08), "#ffe9a8", M4(1.6, 1.8, 2.02)],
+    ], b.x, b.y - .1, b.z, b.face));
+  }
+  if (B.zen) {
+    // lanternes de pierre, pavillons à toit recourbé, portiques rouges sur les berges
+    along(Math.max(8, Math.round(sp / 50)), 2.5, 12, (b) => putM([
+      [new THREE.CylinderGeometry(.35, .45, .25, 8), "#8a8a82", M4(0, .12)], [new THREE.CylinderGeometry(.12, .14, .9, 8), "#8a8a82", M4(0, .7)],
+      [new THREE.BoxGeometry(.6, .1, .6), "#80807a", M4(0, 1.2)], [new THREE.BoxGeometry(.42, .38, .42), "#9a9a92", M4(0, 1.45)],
+      [new THREE.ConeGeometry(.55, .35, 4), "#76766e", M4(0, 1.82, 0, 0, Math.PI / 4)], [new THREE.SphereGeometry(.07, 6, 5), "#76766e", M4(0, 2.04)],
+    ], b.x, b.y, b.z, b.face));
+    along(Math.max(2, Math.round(sp / 230)), 12, 30, (b) => { const parts = [];
+      for (const [lx, lz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) parts.push([new THREE.CylinderGeometry(.14, .14, 2.6, 8), "#b02a1e", M4(lx, 1.3, lz)]);
+      parts.push([new THREE.BoxGeometry(3.8, .3, 3.8), "#4a3a30", M4(0, .15)], [new THREE.BoxGeometry(3.6, .25, 3.6), "#b02a1e", M4(0, 2.7)]);
+      for (let k = 0; k < 2; k++) { const g = new THREE.ConeGeometry(3.4 - k * 1.2, 1.2, 4, 1); const gp = g.attributes.position; for (let i = 0; i < gp.count; i++) { const y = gp.getY(i); if (y < 0) gp.setY(i, y + .25 * Math.max(Math.abs(gp.getX(i)), Math.abs(gp.getZ(i))) / 2.4); } g.computeVertexNormals(); parts.push([g, "#2e3a3a", M4(0, 3.3 + k * 1.1, 0, 0, Math.PI / 4)]); }
+      parts.push([new THREE.CylinderGeometry(.08, .08, .6, 6), "#d8b04a", M4(0, 5.1)]);
+      putM(parts, b.x, b.y, b.z, b.face); });
+    along(Math.max(3, Math.round(sp / 160)), 3, 8, (b) => putM([
+      [new THREE.CylinderGeometry(.18, .2, 4, 10), "#c22a1e", M4(-1.6, 2)], [new THREE.CylinderGeometry(.18, .2, 4, 10), "#c22a1e", M4(1.6, 2)],
+      [new THREE.BoxGeometry(4.6, .3, .4), "#1e1e1e", M4(0, 4.1, 0, 0, 0, 0)], [new THREE.BoxGeometry(4.6, .22, .3), "#c22a1e", M4(0, 3.85)], [new THREE.BoxGeometry(3.8, .2, .25), "#c22a1e", M4(0, 3.2)],
+    ], b.x, b.y, b.z, b.face + Math.PI / 2));
+  }
+  if (glowParts.length) scene.add(new THREE.Mesh(merge(glowParts), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.6, 2, 1.4) })));
+
   if (propParts.length) { const pm = new THREE.Mesh(merge(propParts), lam()); pm.userData.cast = true; scene.add(pm); }
 
   // public : corps (bras levés ou non), têtes, casquettes — animés dans le shader
@@ -838,7 +1071,7 @@ export function buildWorld(C, opts = {}) {
     const mt = cloudTex(17), n = Math.min(70, Math.round(C.L / 22));
     for (let k = 0; k < n; k++) {
       const s0 = (k + r()) / n * C.L, p = pointAtS(C, s0, (r() - .5) * 2 * (C.w[0] + 6));
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: B.mist, transparent: true, opacity: (B.lava ? .32 : .2) + r() * .14, depthWrite: false, fog: true }));
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: B.mist, transparent: true, opacity: (B.lava ? .32 : B.night ? .26 : .2) + r() * .14, depthWrite: false, fog: true }));
       const w = 22 + r() * 26; m.scale.set(w, w * (.16 + r() * .08), 1); m.position.set(p.x, p.h + 1.1 + r() * 1.6, p.z); m.renderOrder = 3;
       scene.add(m); fx.mist.push([m, m.position.x, m.position.z, r() * 6.28, m.material.opacity]);
     }
@@ -850,6 +1083,22 @@ export function buildWorld(C, opts = {}) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: col(B.motes).multiplyScalar(1.3), map: blobTex(), size: .07, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
     pts.frustumCulled = false; scene.add(pts); fx.motes = { pts, p, seeds, n };
+  }
+  // neige, feuilles mortes ou pétales qui tombent en tourbillonnant autour de la caméra
+  if (B.fall) {
+    const F = B.fall, n = Math.round(F.n * (rich ? 1 : .4)), A = F.area, p = new Float32Array(n * 3), cl = new Float32Array(n * 3), seeds = new Float32Array(n);
+    for (let k = 0; k < n; k++) { p[k * 3] = (r() - .5) * A; p[k * 3 + 1] = r() * F.h; p[k * 3 + 2] = (r() - .5) * A; seeds[k] = r(); const c = col(F.c[k % F.c.length]); cl[k * 3] = c.r; cl[k * 3 + 1] = c.g; cl[k * 3 + 2] = c.b; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("color", new THREE.BufferAttribute(cl, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, map: blobTex(), size: F.size, transparent: true, opacity: .95, depthWrite: false, alphaTest: .05 }));
+    pts.frustumCulled = false; scene.add(pts); fx.fall = { pts, p, seeds, n, F };
+  }
+  // lucioles : points vert-jaune qui clignotent au ras de l'eau et des herbes
+  if (B.fireflies) {
+    const n = rich ? 220 : 90, p = new Float32Array(n * 3), cl = new Float32Array(n * 3), seeds = new Float32Array(n);
+    for (let k = 0; k < n; k++) { p[k * 3] = (r() - .5) * 80; p[k * 3 + 1] = .3 + r() * 3.5; p[k * 3 + 2] = (r() - .5) * 80; seeds[k] = r(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("color", new THREE.BufferAttribute(cl, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, map: blobTex(), size: .22, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    pts.frustumCulled = false; scene.add(pts); fx.flies = { pts, p, cl, seeds, n };
   }
 
   // couloirs (sprint)
@@ -924,6 +1173,20 @@ export function buildWorld(C, opts = {}) {
         const e = fx.motes, ox = Math.round(camP.x / 35) * 35, oz = Math.round(camP.z / 35) * 35;
         for (let k = 0; k < e.n; k++) { const sd = e.seeds[k]; e.p[k * 3] += Math.sin(t * .4 + sd * 40) * .012; e.p[k * 3 + 1] += Math.sin(t * .7 + sd * 17) * .006 + .002; e.p[k * 3 + 2] += Math.cos(t * .33 + sd * 23) * .012; if (e.p[k * 3 + 1] > 9) e.p[k * 3 + 1] = 0; }
         e.pts.position.set(ox, yAt(ox, oz), oz); e.pts.geometry.attributes.position.needsUpdate = true;
+      }
+      if (fx.fall && cam) {
+        const e = fx.fall, F = e.F, A = F.area, ox = Math.round(camP.x / 20) * 20, oz = Math.round(camP.z / 20) * 20, dt = Math.min(.05, Math.max(0, t - (e.t || t))); e.t = t;
+        for (let k = 0; k < e.n; k++) { const sd = e.seeds[k], i = k * 3;
+          e.p[i + 1] += F.vy * (.7 + sd * .6) * dt; e.p[i] += Math.sin(t * (1 + sd) + sd * 30) * F.sway * dt + .25 * dt; e.p[i + 2] += Math.cos(t * (.8 + sd) + sd * 17) * F.sway * dt;
+          if (e.p[i + 1] < -2) { e.p[i + 1] = F.h; e.p[i] = (sd - .5) * A + Math.sin(t + k) * 3; }
+          if (e.p[i] > A / 2) e.p[i] -= A; if (e.p[i] < -A / 2) e.p[i] += A; if (e.p[i + 2] > A / 2) e.p[i + 2] -= A; if (e.p[i + 2] < -A / 2) e.p[i + 2] += A; }
+        e.pts.position.set(ox, camP.y - 4, oz); e.pts.geometry.attributes.position.needsUpdate = true;
+      }
+      if (fx.flies && cam) {
+        const e = fx.flies, ox = Math.round(camP.x / 40) * 40, oz = Math.round(camP.z / 40) * 40;
+        for (let k = 0; k < e.n; k++) { const sd = e.seeds[k], i = k * 3; e.p[i] += Math.sin(t * .5 + sd * 50) * .01; e.p[i + 1] += Math.sin(t * .9 + sd * 21) * .004; e.p[i + 2] += Math.cos(t * .45 + sd * 33) * .01;
+          const b = Math.max(0, Math.sin(t * (1.5 + sd * 2) + sd * 60)) ** 3 * 2.4; e.cl[i] = .75 * b; e.cl[i + 1] = 1 * b; e.cl[i + 2] = .25 * b; }
+        e.pts.position.set(ox, yAt(ox, oz), oz); e.pts.geometry.attributes.position.needsUpdate = true; e.pts.geometry.attributes.color.needsUpdate = true;
       }
       for (const [m, x, z, ph, o] of fx.mist) { m.position.x = x + Math.sin(t * .05 + ph) * 4; m.position.z = z + Math.cos(t * .04 + ph) * 4; m.material.rotation = Math.sin(t * .03 + ph) * .1; if (cam) { const d = Math.hypot(m.position.x - camP.x, m.position.z - camP.z); m.material.opacity = o * THREE.MathUtils.smoothstep(d, 14, 45); m.visible = d > 14; } }
       fx.smoke.forEach((sp2, k) => { sp2.position.x += Math.sin(t * .1 + k) * .05; sp2.material.rotation = Math.sin(t * .05 + k) * .2; });

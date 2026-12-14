@@ -22,6 +22,11 @@ export const BIOMES = {
   foret: { name: "Forêt alpine", short: "Forêt", emoji: "🌲" },
   lave: { name: "Volcan de lave", short: "Lave", emoji: "🌋" },
   tropical: { name: "Lagon tropical", short: "Tropical", emoji: "🌴" },
+  banquise: { name: "Banquise polaire", short: "Banquise", emoji: "❄️" },
+  canyon: { name: "Canyon du désert", short: "Canyon", emoji: "🏜️" },
+  marais: { name: "Marais des lucioles", short: "Marais", emoji: "🌙" },
+  automne: { name: "Forêt d'automne", short: "Automne", emoji: "🍁" },
+  sakura: { name: "Vallée des cerisiers", short: "Cerisiers", emoji: "🌸" },
 };
 
 export const HULL_ORDER = ["slalom", "descente", "canoe", "sitontop", "mer", "sup", "vaa", "raft", "bain", "or"];
@@ -66,27 +71,57 @@ export const PRESETS = [
   { id: "olympique", name: "Bassin olympique", blurb: "Un canal artificiel rapide et technique.", mode: "ab", gen: "ab", seed: 63, width: 15, current: 65, rapids: 45, gates: 18, laps: 1, size: 0.8, biome: "foret" },
   { id: "delta", name: "Delta des Îles", blurb: "Une grande boucle large et rapide autour des îles.", mode: "loop", gen: "loop", seed: 120, width: 26, current: 20, rapids: 15, gates: 0, laps: 2, size: 1.35, biome: "tropical" },
   { id: "mangrove", name: "Rapides de la Mangrove", blurb: "Une descente tropicale à toute allure sous les palmiers.", mode: "ab", gen: "ab", seed: 31, width: 14, current: 60, rapids: 55, gates: 10, laps: 1, size: 1, biome: "tropical" },
+  { id: "fjord", name: "Fjord des Glaces", blurb: "Entre deux falaises gelées, des blocs de glace dérivent au fil du courant.", mode: "ab", gen: "ab", seed: 211, width: 15, current: 60, rapids: 50, gates: 0, laps: 1, size: 1.1, cliffs: 1.2, biome: "banquise" },
+  { id: "banquise", name: "Banquise d'Argent", blurb: "Une grande boucle sous un soleil rasant, chez les manchots.", mode: "loop", gen: "loop", seed: 223, width: 20, current: 20, rapids: 15, gates: 0, laps: 2, size: 1.05, biome: "banquise" },
+  { id: "polaire", name: "Torrent Polaire", blurb: "Étroit et glacé : la neige tombe, les rapides cognent.", mode: "ab", gen: "ab", seed: 237, width: 12, current: 85, rapids: 85, gates: 0, laps: 1, size: .95, cliffs: .8, biome: "banquise" },
+  { id: "grandcanyon", name: "Grand Canyon Rouge", blurb: "Une descente vertigineuse au fond des falaises de grès.", mode: "ab", gen: "ab", seed: 241, width: 15, current: 70, rapids: 60, gates: 0, laps: 1, size: 1.2, cliffs: 1.7, biome: "canyon" },
+  { id: "oasis", name: "Oasis Mirage", blurb: "Une boucle d'eau verte au milieu des mesas et des cactus.", mode: "loop", gen: "loop", seed: 251, width: 19, current: 25, rapids: 20, gates: 0, laps: 2, size: 1.05, biome: "canyon" },
+  { id: "coyote", name: "Gorges du Coyote", blurb: "Virages serrés et eau rapide entre les rochers rouges.", mode: "loop", gen: "loop", seed: 263, width: 13, current: 50, rapids: 45, gates: 0, laps: 2, size: .9, wiggle: 1.5, cliffs: .8, biome: "canyon" },
+  { id: "lucioles", name: "Marais des Lucioles", blurb: "La nuit tombe sur le bayou : suis les lucioles et les lanternes.", mode: "loop", gen: "loop", seed: 271, width: 17, current: 20, rapids: 10, gates: 0, laps: 2, size: 1, wiggle: 1.2, biome: "marais" },
+  { id: "bayou", name: "Bayou Brumeux", blurb: "Méandres sous les saules, la brume monte de l'eau noire.", mode: "ab", gen: "meander", seed: 283, width: 16, current: 35, rapids: 20, gates: 0, laps: 1, size: 1.1, biome: "marais" },
+  { id: "doree", name: "Vallée Dorée", blurb: "Les érables flamboient, les feuilles tombent sur l'eau.", mode: "ab", gen: "meander", seed: 293, width: 17, current: 35, rapids: 20, gates: 0, laps: 1, size: 1.1, biome: "automne" },
+  { id: "erables", name: "Érables en Feu", blurb: "Une boucle rapide à travers la forêt rousse.", mode: "loop", gen: "loop", seed: 307, width: 15, current: 40, rapids: 35, gates: 0, laps: 2, size: .95, wiggle: 1.3, biome: "automne" },
+  { id: "cerisiers", name: "Rivière des Cerisiers", blurb: "Pétales roses, lanternes de pierre et portiques rouges.", mode: "ab", gen: "ab", seed: 311, width: 15, current: 50, rapids: 35, gates: 0, laps: 1, size: 1.05, cliffs: .4, biome: "sakura" },
+  { id: "jardin", name: "Jardin Flottant", blurb: "Une boucle paisible entre bambous et pavillons.", mode: "loop", gen: "loop", seed: 331, width: 18, current: 25, rapids: 15, gates: 0, laps: 2, size: 1, biome: "sakura" },
 ];
+
+// ---------- championnats ----------
+// six coupes de quatre rivières : des points à chaque arrivée, un trophée selon le classement final
+export const CUPS = [
+  { id: "source", name: "Coupe Source", icon: "💧", tone: "uncommon", rivers: ["lac", "meandres", "doree", "jardin"], blurb: "Eau calme et grandes courbes : pour se mettre en jambes." },
+  { id: "ecume", name: "Coupe Écume", icon: "🫧", tone: "rare", rivers: ["lagon", "stade", "cerisiers", "lucioles"], blurb: "Du lagon au marais de nuit, en passant par les cerisiers." },
+  { id: "torrent", name: "Coupe Torrent", icon: "🌲", tone: "uncommon", rivers: ["serpent", "erables", "bayou", "gorges"], blurb: "Virages, brume et rapides : ça commence à secouer." },
+  { id: "glacier", name: "Coupe Glacier", icon: "❄️", tone: "rare", rivers: ["banquise", "fjord", "olympique", "glacier"], blurb: "Glace, falaises et torrents : accroche-toi à ta pagaie." },
+  { id: "soleil", name: "Coupe Soleil", icon: "☀️", tone: "epic", rivers: ["oasis", "delta", "mangrove", "grandcanyon"], blurb: "Des tropiques au désert, sous un soleil de plomb." },
+  { id: "volcan", name: "Coupe Volcan", icon: "🌋", tone: "legend", rivers: ["coyote", "polaire", "enfer", "volcan"], blurb: "La coupe des champions, jusqu'à la coulée de lave." },
+];
+export const CUP_CLASSES = [
+  { id: "balade", name: "Balade", ai: .86, coins: 1 },
+  { id: "pro", name: "Compétition", ai: .97, coins: 1.5 },
+  { id: "elite", name: "Élite", ai: 1.06, coins: 2.2 },
+];
+export const CUP_POINTS = [15, 12, 10, 8, 7, 6, 5, 4];
 
 // ---------- modes ----------
 export const MODES = [
+  { id: "cups", title: "Championnats", text: "Six coupes de quatre rivières : des points à chaque course, un trophée au bout.", tag: "Nouveau", art: { preset: "grandcanyon" } },
   { id: "draw", title: "Dessine & pagaie", text: "Trace une rivière sur le tableau et descends-la tout de suite.", tag: "Tableau", art: { preset: "serpent" } },
   { id: "online", title: "Duo en ligne", text: "Un kayak tandem, deux PC : l'un pagaie à l'avant, l'autre à l'arrière.", tag: "En ligne", art: { preset: "gorges" } },
   { id: "duo", title: "À deux", text: "Écran partagé : duel ou à deux contre les rivaux. Clavier, manettes ou tactile.", tag: "2 joueurs", art: { preset: "stade" } },
-  { id: "manette", title: "Manette téléphone", text: "Scanne le QR code : ton téléphone devient la manette.", tag: "Nouveau", art: { preset: "lac" } },
+  { id: "manette", title: "Manette téléphone", text: "Scanne le QR code : ton téléphone devient la manette.", tag: "Téléphone", art: { preset: "lac" } },
   { id: "daily", title: "Défi du jour", text: "Une nouvelle rivière par jour, ton fantôme à battre.", tag: "Quotidien", art: { daily: true } },
   { id: "volcan", title: "Rivière de lave", text: "Le biome volcan : lave en fusion, braises et ciel rouge.", tag: "Biome", art: { preset: "volcan" } },
   { id: "lagon", title: "Lagon tropical", text: "Le biome tropical : eau turquoise, sable et palmiers.", tag: "Biome", art: { preset: "lagon" } },
   { id: "descente", title: "Descente", text: "De A à B, toujours plus vite, contre cinq rivaux.", art: { preset: "gorges" } },
   { id: "sprint", title: "Sprint 200 m", text: "Ligne droite, eau plate, cinq couloirs. Pure puissance.", art: { sprint: true } },
   { id: "cross", title: "Kayak-cross", text: "Quatre bateaux, départ groupé, contacts autorisés.", art: { preset: "glacier" } },
-  { id: "rivers", title: "Rivières célèbres", text: "Douze parcours prêts à descendre, du lac au volcan.", art: { preset: "delta" } },
+  { id: "rivers", title: "Rivières célèbres", text: "Vingt-quatre parcours dans huit biomes, de la banquise au canyon.", art: { preset: "delta" } },
 ];
 
 // ---------- sauvegarde ----------
 const KEY = "pagaie-v1";
 const DEF = { coins: 300, boats: STARTER_BOATS, sel: "s1", owned: ["slalom", "descente", "canoe", "sitontop"], rivers: [], draft: null,
-  times: {}, ghosts: {}, stats: { races: 0, wins: 0, meters: 0, seconds: 0, gates: 0, podiums: 0 }, reward: { last: "", streak: 0 }, settings: { cam: 0 } };
+  times: {}, ghosts: {}, cups: {}, stats: { races: 0, wins: 0, meters: 0, seconds: 0, gates: 0, podiums: 0 }, reward: { last: "", streak: 0 }, settings: { cam: 0 } };
 let S;
 export function load() {
   try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || "{}")); }

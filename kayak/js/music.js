@@ -30,6 +30,31 @@ const THEMES = {
     prog: [[54, 57, 62], [54, 59, 62], [55, 59, 62], [52, 57, 61], [54, 57, 62], [54, 59, 62], [55, 59, 64], [57, 61, 64]],
     bass: [38, 35, 43, 45, 38, 35, 43, 45],
     drums: { kick: "x...x...x...x...", snare: "...x..x....x..x.", shk: "xxxxxxxxxxxxxxxx", hat: "..x...x...x...x." }, seed: 7 },
+  // banquise : lydien cristallin, cloches et nappes
+  glace: { gain: 1.4, bpm: 112, swing: 0, root: 69, scale: [0, 2, 4, 6, 7, 9, 11], lead: "keys", arp: "pluck", bassT: "sub", pad: true,
+    prog: [[57, 61, 64], [59, 63, 66], [54, 57, 61], [50, 54, 57], [57, 61, 64], [59, 63, 66], [52, 56, 59], [50, 54, 57]],
+    bass: [45, 47, 42, 38, 45, 47, 40, 38],
+    drums: { kick: "x.......x..x....", snare: "....x.......x...", hat: "..x...x...x...x.", hat16: "xxxxxxxxxxxxxxxx", shk: "x.x.x.x.x.x.x.x." }, seed: 31 },
+  // canyon : phrygien dominant, guitare pincée et percussions
+  desert: { gain: 1.3, bpm: 116, swing: .05, root: 62, scale: [0, 1, 4, 5, 7, 8, 10], lead: "lead", arp: "pluck", bassT: "pump", pad: true, stabs: "x.....x.........",
+    prog: [[50, 54, 57], [51, 55, 58], [50, 54, 57], [48, 51, 55], [50, 54, 57], [51, 55, 58], [55, 58, 62], [50, 54, 57]],
+    bass: [38, 39, 38, 36, 38, 39, 43, 38],
+    drums: { kick: "x..x....x..x....", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x.", shk: "..x...x...x...x.", tom: true }, seed: 41 },
+  // marais de nuit : mineur feutré, piano électrique
+  nuit: { gain: 1.5, bpm: 94, swing: .1, root: 62, scale: MIN, lead: "keys", arp: "pluck", bassT: "sub", pad: true,
+    prog: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53], [55, 58, 62], [57, 61, 64]],
+    bass: [38, 34, 41, 36, 38, 34, 43, 45],
+    drums: { kick: "x.....x...x.....", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x.", hat16: "xxxxxxxxxxxxxxxx", shk: ".x.x.x.x.x.x.x.x" }, seed: 51 },
+  // cerisiers : pentatonique, cordes pincées et marimba
+  zen: { gain: 1.5, bpm: 100, swing: .04, root: 69, scale: [0, 2, 4, 7, 9], lead: "pluck", arp: "marimba", bassT: "marimba", pad: true,
+    prog: [[57, 61, 64], [54, 57, 61], [50, 54, 57], [52, 56, 59], [57, 61, 64], [54, 57, 61], [50, 54, 57], [52, 56, 59]],
+    bass: [45, 42, 38, 40, 45, 42, 38, 40],
+    drums: { kick: "x.......x..x....", snare: "....x.......x...", hat: "..x...x...x...x.", shk: "x.x.x.x.x.x.x.x." }, seed: 61 },
+  // automne : folk-pop chaleureux
+  automne: { gain: 1.3, bpm: 118, swing: .05, root: 65, scale: MAJ, lead: "keys", arp: "pluck", bassT: "pump", pad: true,
+    prog: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55], [46, 50, 53], [48, 52, 55]],
+    bass: [41, 36, 38, 34, 41, 36, 34, 36],
+    drums: { kick: "x...x...x...x...", snare: "....x.......x...", hat: "..x...x...x...x.", shk: "x.x.x.x.x.x.x.x." }, seed: 71 },
 };
 // mélodie composée : 8 mesures, phrase A / réponse / pont / retour
 const RHY = [
@@ -233,4 +258,4 @@ class Music {
 export const music = new Music();
 
 // ambiance de course selon le biome
-export const themeFor = biome => biome === "lave" ? "lave" : biome === "tropical" ? "tropical" : "foret";
+export const themeFor = biome => ({ lave: "lave", tropical: "tropical", banquise: "glace", canyon: "desert", marais: "nuit", sakura: "zen", automne: "automne" })[biome] || "foret";
