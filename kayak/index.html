@@ -11,14 +11,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KAYAK'EAU'BéMé">
 <meta property="og:title" content="KAYAK'EAU'BéMé — Dessine ta rivière et pagaie-la">
-<meta property="og:description" content="Jeu de course de kayak gratuit : dessine une rivière, elle devient un parcours 3D. Descente, sprint, coups de pied et super-pouvoirs, défi du jour.">
+<meta property="og:description" content="Jeu de course de kayak gratuit : dessine une rivière, elle devient un parcours 3D. Championnats, descente, sprint, coups de pied et bonus, défi du jour.">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700;800&family=Saira+Condensed:wght@700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -36,6 +36,7 @@
   <nav class="mainnav">
     <a href="#accueil" data-nav="accueil">Accueil</a>
     <a href="#modes" data-nav="modes">Tous les modes</a>
+    <a href="#coupes" data-nav="coupes">Championnats</a>
     <a href="#garage" data-nav="garage">Garage</a>
     <a href="#rivieres" data-nav="rivieres">Rivières</a>
     <a href="#boutique" data-nav="boutique">Boutique</a>
@@ -51,7 +52,7 @@
 <aside class="drawer" id="drawer" hidden>
   <button class="drawer-x" id="drawer-x" aria-label="Fermer">×</button>
   <h4>Pagayer</h4>
-  <a href="#modes">Tous les modes</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duo">Jouer à deux (même écran)</a><a href="#" data-launch="online">Duo en ligne (deux PC)</a><a href="#" data-launch="manette">Manette téléphone</a>
+  <a href="#modes">Tous les modes</a><a href="#coupes">Championnats</a><a href="#tableau">Dessiner une rivière</a><a href="#" data-launch="daily">Défi du jour</a><a href="#" data-launch="duo">Jouer à deux (même écran)</a><a href="#" data-launch="online">Duo en ligne (deux PC)</a><a href="#" data-launch="manette">Manette téléphone</a>
   <h4>Rivières</h4>
   <a href="#rivieres">Rivières célèbres</a><a href="#rivieres" data-tab="miennes">Mes rivières</a>
   <h4>Toi</h4>
@@ -196,6 +197,11 @@
       <button data-v="foret" class="on">🌲 Forêt</button>
       <button data-v="lave">🌋 Lave</button>
       <button data-v="tropical">🌴 Tropical</button>
+      <button data-v="banquise">❄️ Banquise</button>
+      <button data-v="canyon">🏜️ Canyon</button>
+      <button data-v="marais">🌙 Marais</button>
+      <button data-v="automne">🍁 Automne</button>
+      <button data-v="sakura">🌸 Cerisiers</button>
     </div>
     <input class="board-name" id="board-name" value="Ma rivière" maxlength="28" aria-label="Nom de la rivière">
     <div class="board-actions">
@@ -289,6 +295,16 @@
   </div>
 </section>
 
+<!-- ============ CHAMPIONNATS ============ -->
+<section class="screen" id="screen-coupes" hidden>
+  <div class="wrap">
+    <div class="page-head"><a href="#accueil" class="back">‹ Accueil</a><h1>Championnats</h1><p class="muted">Quatre rivières à la suite contre les mêmes rivaux. Chaque place rapporte des points : le meilleur total gagne le trophée.</p></div>
+    <div class="seg" id="cup-class"></div>
+    <p class="muted small" id="cup-class-note"></p>
+    <div class="cups" id="cups-list"></div>
+  </div>
+</section>
+
 <!-- ============ STATS ============ -->
 <section class="screen" id="screen-stats" hidden>
   <div class="wrap">
@@ -326,13 +342,17 @@
       <p>Le Duo en ligne vous met à deux dans le même kayak K2 : <b>l'un pagaie à l'avant, l'autre à l'arrière</b>, chacun sur son PC avec ses touches. Créez la partie, envoyez le code à votre pote, choisissez vos places et la rivière. Plantez vos pales <b>du même côté au même moment</b> : la jauge <b>Synchro</b> monte et le bateau va plus vite. L'arrière tourne un peu plus le bateau, l'avant donne le rythme. Coup de pied et super-pouvoir marchent pour les deux.</p>
       <h3>4. Bagarre et super-pouvoirs</h3>
       <p>Les bateaux se rentrent dedans pour de vrai. Colle-toi à un rival et appuie sur <b>Espace</b> : un coup de pied l'<b>étourdit</b> une seconde (il ne peut plus pagayer) ou le <b>dégage</b> sur le côté. Attention, les rivaux savent faire pareil.</p>
-      <p>Pagaie en rythme (Q / D bien alternés) pour remplir la jauge <b>Super</b>. Pleine, elle te donne un pouvoir au hasard, à lancer avec <b>E</b> :</p>
+      <p>Pagaie en rythme (Q / D bien alternés) pour remplir la jauge <b>Super</b>. Pleine, elle te donne un bonus à lancer avec <b>E</b>. Le tirage dépend de ta place : en tête, plutôt de quoi te défendre ; en queue de peloton, de quoi attaquer et remonter.</p>
       <ul>
-        <li>🏏 <b>Méga-pagaie</b> : une pagaie géante, plus de deux fois plus vite, et tu balaies tout sur ton passage.</li>
+        <li>🚀 <b>Turbo</b> : un coup d'accélérateur de deux secondes.</li>
+        <li>🫧 <b>Bulle</b> : une bulle irisée qui encaisse la prochaine attaque (coup de pied, foudre, tornade…).</li>
+        <li>🛟 <b>Bouée piège</b> : lâchée derrière toi, elle étourdit le premier qui la touche.</li>
+        <li>🐟 <b>Poisson volant</b> : il bondit de vague en vague jusqu'au rival juste devant toi.</li>
+        <li>🏏 <b>Méga-pagaie</b> : une pagaie géante, tu files et tu balaies tout sur ton passage.</li>
         <li>💪 <b>Bras d'acier</b> : des bras immenses qui pagaient tout seuls à toute allure.</li>
         <li>🌪️ <b>Tornade</b> : elle file devant toi et envoie valser les rivaux.</li>
         <li>🌊 <b>Vague géante</b> : tu surfes une vague qui emporte les bateaux autour de toi.</li>
-        <li>⚡ <b>Orage</b> : la foudre frappe tous les rivaux devant toi.</li>
+        <li>⚡ <b>Orage</b> (rare, seulement en fond de peloton) : la foudre frappe les deux premiers.</li>
       </ul>
       <h3>5. Ce qui t'attend sur l'eau</h3>
       <ul>
@@ -393,6 +413,6 @@
 <div class="overlay modal" id="modal" hidden><div class="panel" id="modal-panel"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/app.js?v=14"></script>
+<script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>

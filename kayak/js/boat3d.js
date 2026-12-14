@@ -1,8 +1,8 @@
 // Bateaux et kayakistes détaillés : coque vernie paramétrique, accastillage, pagaie en cuillère,
 // pagayeur articulé (épaules, coudes, mains sur le manche), casque, lunettes, gilet et dossard.
-import { THREE, M4, merge, paint, numberTex, textTex, blobShadow } from "./gfx.js?v=14";
-import { HULLS } from "./data.js?v=14";
-import { hullCanvas } from "./skins.js?v=14";
+import { THREE, M4, merge, paint, numberTex, textTex, blobShadow } from "./gfx.js?v=15";
+import { HULLS } from "./data.js?v=15";
+import { hullCanvas } from "./skins.js?v=15";
 
 const V3 = THREE.Vector3, PI = Math.PI;
 const SKIN = ["#f3cdb0", "#e3b08a", "#c28a62", "#8d5a3b", "#5e3b28"];

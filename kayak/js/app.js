@@ -1,12 +1,12 @@
 // KAYAK'EAU'BéMé : navigation, accueil, défi du jour, atelier, garage, boutique, rivières, lancement des courses et résultats.
-import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, defaultBoat } from "./data.js?v=14";
-import { music, audioPrefs, saveAudio } from "./music.js?v=14";
-import { SKINS, RARITY, PATTERNS, PATTERN_ORDER, colorsOf, applySkin, skinThumb, skinById } from "./skins.js?v=14";
-import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=14";
-import { initBoard, showBoard, decodeDef } from "./board.js?v=14";
-import { Race, BoatViewer, boatSnapshot } from "./race.js?v=14";
-import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=14";
-import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=14";
+import { load, save, state, selectedBoat, addCoins, recordTime, bestTime, fmt, todayStr, HULLS, HULL_ORDER, PALETTE, COLOR_PARTS, MODES, PRESETS, RIVALS, BIOMES, CUPS, CUP_CLASSES, CUP_POINTS, defaultBoat } from "./data.js?v=15";
+import { music, audioPrefs, saveAudio } from "./music.js?v=15";
+import { SKINS, RARITY, PATTERNS, PATTERN_ORDER, colorsOf, applySkin, skinThumb, skinById } from "./skins.js?v=15";
+import { buildCourse, presetById, presetDef, dailyDef, sprintDef, courseKey, thumb, rng, hashStr } from "./course.js?v=15";
+import { initBoard, showBoard, decodeDef } from "./board.js?v=15";
+import { Race, BoatViewer, boatSnapshot } from "./race.js?v=15";
+import { PadHub, DuoLink, PARTNER, cleanCode, netError } from "./net.js?v=15";
+import { gfx, saveGfx, setAutoLevel, currentLevel, LABELS } from "./quality.js?v=15";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -25,7 +25,7 @@ $("modal").addEventListener("click", e => { if ((e.target.id === "modal" && !$("
 const app = { toast, startRace, modal, pickDuo: d => pickDuo(d) };
 
 // ---------- navigation ----------
-const SCREENS = ["accueil", "modes", "tableau", "atelier", "garage", "boutique", "rivieres", "stats", "aide"];
+const SCREENS = ["accueil", "modes", "coupes", "tableau", "atelier", "garage", "boutique", "rivieres", "stats", "aide"];
 let current = null, heroRace = null, viewer = null;
 function route() {
   const invite = location.hash.match(/^#duo=([A-Za-z0-9]+)/); // lien d'invitation au Duo en ligne
@@ -40,7 +40,7 @@ function route() {
   $("drawer").hidden = true;
   const params = new URLSearchParams(query || "");
   ({ accueil: showHome, modes: showModes, tableau: () => { const d = params.get("r") && decodeDef(params.get("r")); showBoard(d || null); if (d) toast("Rivière partagée chargée !"); },
-    atelier: showBuilder, garage: showGarage, boutique: showShop, rivieres: () => showRivers(params.get("t")), stats: showStats, aide: () => { } })[scr]();
+    atelier: showBuilder, garage: showGarage, boutique: showShop, rivieres: () => showRivers(params.get("t")), coupes: showCups, stats: showStats, aide: () => { } })[scr]();
   if (!params.get("noscroll")) scrollTo(0, 0);
 }
 function leave(scr) {
@@ -126,6 +126,7 @@ function showModes() { const el = $("all-modes"); el.innerHTML = ""; MODES.forEa
 function launchMode(id) {
   $("modal").hidden = true;
   if (id === "draw") return location.hash = "#tableau";
+  if (id === "cups") return location.hash = "#coupes";
   if (id === "rivers") return location.hash = "#rivieres";
   if (id === "daily") { const d = dailyDef(); return startRace({ def: d, mode: "daily", from: "accueil" }); }
   if (id === "slalom") return startRace({ def: presetById("olympique"), mode: "race", from: "accueil" }); // ancien lien : plus de slalom
@@ -184,7 +185,7 @@ function startRace(opts) {
   try {
     race = new Race($("race-canvas"), $("hud"), {
       def, mode: opts.mode, boat, boat2: opts.boat2, withAI: opts.withAI, ghost: ghost?.f ? ghost : null, ghostBoat: ghost?.boat, seed: def.seed, camMode: S.settings.cam || 0,
-      role: opts.role, net: opts.net, seat: opts.seat, crew2: opts.crew2, crew: opts.crew,
+      role: opts.role, net: opts.net, seat: opts.seat, crew2: opts.crew2, crew: opts.crew, rivals: opts.cup?.rivals, aiLevel: opts.cup?.ai,
       onPause: () => pause(), onResume: () => resume(), onError: raceFailed, onQuality: l => toast(`Graphismes ajustés pour rester fluide : ${LABELS[l]}`), onCam: m => { S.settings.cam = m; save(); },
       onFinish: res => { if (opts.role === "host") duo?.link.send({ t: "end", res: { ...res, ghost: null } }); showResults(res, opts, key, boat); },
     });
@@ -306,6 +307,7 @@ function showResults(res, opts, key, boat) {
     $("r-quit").onclick = () => { duoQuit(); goHome(); };
     return;
   }
+  if (opts.cup) return cupResults(res, opts);
   $("r-again").onclick = () => { stopRace(); startRace(opts); };
   $("r-edit") && ($("r-edit").onclick = () => { stopRace(); showBoardFrom(opts.def); });
   $("r-quit").onclick = () => goHome();
@@ -593,7 +595,7 @@ $("builder-race").onclick = () => { saveBoat(); const d = state().draft?.pts?.le
 // ---------- rareté (couleur des tuiles) ----------
 const RAR = [[10000, "mythic", "Mythique"], [5000, "legend", "Légendaire"], [3000, "epic", "Épique"], [1500, "rare", "Rare"], [0, "uncommon", "Classique"]];
 const rarity = h => RAR.find(r => (HULLS[h]?.price || 0) >= r[0]);
-const BIOME_RAR = { foret: ["uncommon", "Forêt"], tropical: ["rare", "Tropical"], lave: ["legend", "Volcan"] };
+const BIOME_RAR = { foret: ["uncommon", "Forêt"], tropical: ["rare", "Tropical"], lave: ["legend", "Volcan"], banquise: ["rare", "Banquise"], canyon: ["epic", "Canyon"], marais: ["epic", "Marais"], automne: ["uncommon", "Automne"], sakura: ["rare", "Cerisiers"] };
 
 // ---------- garage ----------
 function showGarage() {
@@ -659,6 +661,93 @@ function showRivers(tab) {
   el.querySelectorAll("[data-tt]").forEach(b => b.onclick = () => { const d = get(+b.dataset.tt); startRace({ def: d, mode: "trial", from: "rivieres" }); });
   el.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => showBoardFrom(get(+b.dataset.ed)));
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { if (!confirm("Supprimer cette rivière ?")) return; S.rivers.splice(+b.dataset.rm, 1); save(); showRivers("miennes"); });
+}
+
+// ---------- championnats : 4 rivières, des points à chaque course, un trophée au bout ----------
+const TROPHY = ["", "🥇", "🥈", "🥉"];
+function cupRivals(cup) { // toujours les 5 mêmes rivaux pour une coupe donnée
+  const r = rng(hashStr("coupe-" + cup.id)), pool = RIVALS.slice(), out = [];
+  while (out.length < 5) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return out;
+}
+const cupOpen = k => { const S = state(); return k < 2 || Object.keys(S.cups?.[CUPS[k - 1].id] || {}).length > 0; };
+const classOpen = c => {
+  const S = state(), got = cls => CUPS.some(cu => S.cups?.[cu.id]?.[cls]);
+  return c === "balade" || (c === "pro" && got("balade")) || (c === "elite" && CUPS.some(cu => S.cups?.[cu.id]?.pro === 1));
+};
+function showCups() {
+  const S = state(); S.cups ||= {};
+  let cls = showCups.cls || S.cupCls || "balade"; if (!classOpen(cls)) cls = "balade";
+  $("cup-class").innerHTML = CUP_CLASSES.map(c => `<button data-v="${c.id}" class="${c.id === cls ? "on" : ""}" ${classOpen(c.id) ? "" : "disabled"}>${classOpen(c.id) ? "" : "🔒 "}${c.name}</button>`).join("");
+  $("cup-class").querySelectorAll("button").forEach(b => b.onclick = () => { if (b.disabled) return; showCups.cls = S.cupCls = b.dataset.v; save(); showCups(); });
+  const C = CUP_CLASSES.find(c => c.id === cls);
+  $("cup-class-note").textContent = { balade: "Rivaux tranquilles. Un trophée en Balade débloque la classe Compétition.", pro: "Rivaux rapides, gouttes ×1,5. Une coupe d'or en Compétition débloque l'Élite.", elite: "Rivaux redoutables, gouttes ×2,2. Seuls les meilleurs pagayeurs y décrochent l'or." }[cls];
+  const el = $("cups-list");
+  el.innerHTML = CUPS.map((cu, k) => {
+    const open = cupOpen(k), got = S.cups[cu.id] || {};
+    const rivers = cu.rivers.map(presetById);
+    return `<article class="boat-card cup-card r-${cu.tone} ${open ? "" : "locked"}"><div class="art cup-art">${rivers.map((d, j) => `<canvas data-c="${k}" data-j="${j}"></canvas>`).join("")}<span class="cup-icon">${cu.icon}</span><span class="rar">${got[cls] ? TROPHY[got[cls]] + " " + C.name : C.name}</span></div><div class="txt">
+      <h3>${cu.name}</h3><p class="muted small">${cu.blurb}</p>
+      <ol class="cup-rivers">${rivers.map(d => `<li>${BIOMES[d.biome || "foret"].emoji} ${esc(d.name)}</li>`).join("")}</ol>
+      <div class="cup-trophies">${CUP_CLASSES.map(c => `<span title="${c.name}" class="${got[c.id] ? "on" : ""}">${got[c.id] ? TROPHY[got[c.id]] : "·"}<small>${c.name}</small></span>`).join("")}</div>
+      <div class="row">${open ? `<button class="btn small" data-cup="${k}">Lancer la coupe</button>` : `<span class="muted small">🔒 Gagne un trophée dans la ${CUPS[k - 1].name}</span>`}</div></div></article>`;
+  }).join("");
+  requestAnimationFrame(() => el.querySelectorAll("canvas[data-c]").forEach(cv => thumb(cv, presetById(CUPS[+cv.dataset.c].rivers[+cv.dataset.j]), {})));
+  el.querySelectorAll("[data-cup]").forEach(b => b.onclick = () => startCup(CUPS[+b.dataset.cup], C));
+}
+function startCup(cu, C) {
+  const cup = { id: cu.id, name: cu.name, icon: cu.icon, cls: C.id, clsName: C.name, ai: C.ai, coins: C.coins, rivers: cu.rivers, rivals: cupRivals(cu), i: 0, pts: {}, last: {} };
+  cupRace(cup);
+}
+function cupRace(cup) {
+  stopRace();
+  startRace({ def: presetById(cup.rivers[cup.i]), mode: "race", from: "coupes", cup });
+  toast(`${cup.icon} ${cup.name} · ${cup.clsName} · course ${cup.i + 1}/${cup.rivers.length}`);
+}
+function cupStandings(cup, meName) {
+  const rows = [{ k: "__me", n: meName, c: "var(--yellow)", me: true }, ...cup.rivals.map(([n, c]) => ({ k: n, n, c }))];
+  rows.forEach(r => { r.p = cup.pts[r.k] || 0; r.l = cup.last[r.k] || 9; });
+  return rows.sort((a, b) => b.p - a.p || a.l - b.l);
+}
+function cupResults(res, opts) {
+  const cup = opts.cup, S = state(), boat = opts.boatUsed || selectedBoat();
+  if (cup.done !== cup.i) { // une seule fois par course
+    cup.done = cup.i;
+    res.boats.forEach(b => { const k = b.player === 0 ? "__me" : b.name; cup.pts[k] = (cup.pts[k] || 0) + (CUP_POINTS[b.place - 1] || 0); cup.last[k] = b.place; cup.gain ||= {}; cup.gain[k] = CUP_POINTS[b.place - 1] || 0; });
+  }
+  const meName = "Toi · " + boat.name, table = cupStandings(cup, meName), last = cup.i === cup.rivers.length - 1;
+  const panel = $("results-panel");
+  // le classement du championnat s'ajoute sous le résultat de la course
+  $("r-again")?.parentElement.remove();
+  const standings = `<div class="cup-standings"><p class="eyebrow">${cup.icon} ${esc(cup.name)} · ${esc(cup.clsName)} · après ${cup.i + 1} course${cup.i ? "s" : ""} sur ${cup.rivers.length}</p>
+    <table class="restable">${table.map((r, k) => `<tr class="${r.me ? "me" : ""}"><td>${k + 1}</td><td><i class="dot" style="background:${r.c}"></i>${esc(r.n)}</td><td class="gain">+${cup.gain[r.k] || 0}</td><td><b>${r.p}</b> pts</td></tr>`).join("")}</table></div>`;
+  panel.insertAdjacentHTML("beforeend", standings + `<div class="row">${last ? `<button class="btn" id="r-again">Voir le podium 🏆</button>` : `<button class="btn" id="r-again">Course suivante › ${esc(presetById(cup.rivers[cup.i + 1]).name)}</button>`}<button class="btn ghost" id="r-quit">Abandonner la coupe</button></div>`);
+  $("r-again").onclick = () => { if (last) return cupPodium(cup, table); cup.i++; cupRace(cup); };
+  $("r-quit").onclick = () => { if (!last && !confirm("Abandonner le championnat ? Les points seront perdus.")) return; stopRace(); location.hash = "#coupes"; if (current === "coupes") { current = null; route(); } };
+}
+function cupPodium(cup, table) {
+  const S = state(); S.cups ||= {};
+  const rank = table.findIndex(r => r.me) + 1, trophy = rank <= 3 ? rank : 0;
+  const prev = S.cups[cup.id]?.[cup.cls], idx = CUPS.findIndex(c => c.id === cup.id);
+  const was = [idx + 1 < CUPS.length && cupOpen(idx + 1), classOpen("pro"), classOpen("elite")];
+  const better = trophy && (!prev || trophy < prev);
+  if (better) (S.cups[cup.id] ||= {})[cup.cls] = trophy;
+  const bonus = trophy ? Math.round([500, 300, 200][trophy - 1] * cup.coins) : Math.round(60 * cup.coins);
+  addCoins(bonus); save();
+  const news = [idx + 1 < CUPS.length && !was[0] && cupOpen(idx + 1) && `${CUPS[idx + 1].icon} ${CUPS[idx + 1].name} débloquée !`, !was[1] && classOpen("pro") && "Classe Compétition débloquée !", !was[2] && classOpen("elite") && "Classe Élite débloquée !"].filter(Boolean);
+  const pod = [table[1], table[0], table[2]].map((r, j) => `<div class="pod p${[2, 1, 3][j]} ${r.me ? "me" : ""}"><span class="who"><i class="dot" style="background:${r.c}"></i>${esc(r.n)}</span><span class="pts">${r.p} pts</span><div class="step">${[2, 1, 3][j]}</div></div>`).join("");
+  $("results-panel").className = "panel wide results" + (trophy === 1 ? " win" : "");
+  $("results-panel").innerHTML = `<p class="eyebrow">${cup.icon} ${esc(cup.name)} · ${esc(cup.clsName)}</p>
+    <div class="row" style="justify-content:space-between"><h2>${trophy === 1 ? "Champion !" : trophy ? `${rank}e du championnat` : `${rank}e : pas de trophée`}</h2><span class="medal">${TROPHY[trophy] || "🏁"}</span></div>
+    <div class="podium">${pod}</div>
+    ${trophy ? `<p class="cup-msg">${["", "Coupe d'or", "Coupe d'argent", "Coupe de bronze"][trophy]} ${better ? "remportée !" : "(ton meilleur trophée reste " + TROPHY[prev] + ")"}</p>` : `<p class="cup-msg">Termine dans les 3 premiers pour décrocher une coupe.</p>`}
+    ${news.map(t => `<p class="cup-msg new">🔓 ${t}</p>`).join("")}
+    <div class="earn"><i class="drop"></i> +${bonus} gouttes de championnat</div>
+    <div class="row"><button class="btn" id="r-again">Rejouer la coupe</button><button class="btn ghost" id="r-quit">Championnats</button></div>`;
+  $("results-panel").scrollTop = 0; $("results").scrollTop = 0;
+  $("r-again").onclick = () => startCup(CUPS[idx], CUP_CLASSES.find(c => c.id === cup.cls));
+  $("r-quit").onclick = () => { stopRace(); location.hash = "#coupes"; if (current === "coupes") { current = null; route(); } };
+  padStatus();
 }
 
 // ---------- stats ----------

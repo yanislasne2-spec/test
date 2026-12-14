@@ -1,5 +1,5 @@
 // Géométrie d'une rivière : tracé lissé, largeur, courant, rapides, rochers, portes, hauteurs.
-import { PRESETS, todayStr } from "./data.js?v=14";
+import { PRESETS, todayStr } from "./data.js?v=15";
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -69,7 +69,7 @@ export function dailyDef(date = new Date()) {
   def.laps = 1; def.daily = day;
   def.gates = 0;
   def.current = Math.max(def.current, 30);
-  def.biome = ["foret", "lave", "tropical"][Math.floor(r() * 3)];
+  def.biome = ["foret", "lave", "tropical", "banquise", "canyon", "marais", "automne", "sakura"][Math.floor(r() * 8)];
   return def;
 }
 
@@ -320,6 +320,11 @@ export const BIOME_2D = {
   foret: { water: "#36c6d0", bank: "rgba(60,140,80,.55)", bg1: "#0f3a35", bg2: "#0a2124", board: "#2aa7b3" },
   lave: { water: "#ff7a1a", bank: "rgba(70,40,34,.9)", bg1: "#3a1710", bg2: "#140806", board: "#ff6a10" },
   tropical: { water: "#4ff0dc", bank: "rgba(240,222,160,.75)", bg1: "#0d4c44", bg2: "#08302d", board: "#3fe2cf" },
+  banquise: { water: "#7fd4f0", bank: "rgba(240,248,255,.85)", bg1: "#2a4a62", bg2: "#152a3a", board: "#9fe6ff" },
+  canyon: { water: "#5fc0a4", bank: "rgba(214,138,82,.85)", bg1: "#6a2e1a", bg2: "#3a160c", board: "#ffb067" },
+  marais: { water: "#4f8f6a", bank: "rgba(60,80,50,.85)", bg1: "#141c34", bg2: "#0a0e1c", board: "#d8ff6a" },
+  automne: { water: "#5fa890", bank: "rgba(200,140,60,.8)", bg1: "#4a2a12", bg2: "#2a170a", board: "#ffb04a" },
+  sakura: { water: "#6fd0c0", bank: "rgba(255,190,214,.8)", bg1: "#4a2a3e", bg2: "#2a1424", board: "#ffb7d0" },
 };
 export function thumb(canvas, def, opt = {}) {
   const C = def.n ? def : buildCourse(def); def = C.def;
