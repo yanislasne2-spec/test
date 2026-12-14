@@ -1,16 +1,16 @@
 // Moteur de course : physique du kayak, courant, rochers, portes, IA, fantôme, caméra, HUD, écran partagé.
-import { THREE, buildWorld, makeBoat } from "./world.js?v=15";
-import { setupRenderer, makeEnv } from "./gfx.js?v=15";
-import { buildCourse, locate, pointAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=15";
-import { HULLS, RIVALS, fmt } from "./data.js?v=15";
-import { Fauna } from "./life.js?v=15";
-import { Powers, POWERS, SPEEDY } from "./powers.js?v=15";
-import { PADS, PARTNER } from "./net.js?v=15";
-import { Post } from "./post.js?v=15";
-import { Wake } from "./wake.js?v=15";
-import { SKINS } from "./skins.js?v=15";
-import { music, themeFor, audioPrefs, saveAudio } from "./music.js?v=15";
-import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=15";
+import { THREE, buildWorld, makeBoat } from "./world.js?v=16";
+import { setupRenderer, makeEnv } from "./gfx.js?v=16";
+import { buildCourse, locate, pointAtS, idxAtS, fitTransform, drawCourse2D, rng } from "./course.js?v=16";
+import { HULLS, RIVALS, fmt, diffById } from "./data.js?v=16";
+import { Fauna } from "./life.js?v=16";
+import { Powers, POWERS, SPEEDY } from "./powers.js?v=16";
+import { PADS, PARTNER } from "./net.js?v=16";
+import { Post } from "./post.js?v=16";
+import { Wake } from "./wake.js?v=16";
+import { SKINS } from "./skins.js?v=16";
+import { music, themeFor, audioPrefs, saveAudio } from "./music.js?v=16";
+import { gfx, preset, LEVELS, setAutoLevel } from "./quality.js?v=16";
 
 const TAU = Math.PI * 2;
 const CAM_NAMES = ["poursuite", "large", "ras de l'eau", "POV"];
@@ -21,6 +21,9 @@ const setH = (el, h) => { if (el && el._h !== h) { el._h = h; el.innerHTML = h; 
 const setW = (el, w) => { if (el && el._w !== w) { el._w = w; el.style.width = w; } };
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const AI_THRUST = 2.4; // la poussée continue des rivaux : assez forte pour vaincre la traînée, comme les coups de pagaie du joueur
+let CORNER_SIGN = -1; // côté intérieur du virage sur l'axe latéral u
+export const _ai = { set sign(v) { CORNER_SIGN = v; } }; // réglage pour les tests
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ZERO = { sl: 0, sr: 0, fwd: 0, back: 0, sprint: 0, hit: 0, pow: 0, steer: 0 };
 const newStroke = () => ({ side: 0, t: 1, dur: .44, last: 0, rhythm: 0, idle: 9, rev: false, sprint: false, held: 0, ev: 0, n: 0, sync: false });
@@ -164,6 +167,7 @@ export class Race {
 
   setupBoats() {
     const C = this.C, o = this.o, boats = [];
+    const D = this.diff = typeof o.diff === "object" ? o.diff : diffById(o.diff); this.gs = this.demo ? 1 : D.speed; // niveau de difficulté
     const mk = (cfg, extra) => {
       const H = HULLS[cfg.hull] || HULLS.slalom;
       const b = Object.assign({ cfg, H, x: 0, z: 0, y: 0, a: 0, vx: 0, vz: 0, w: 0, stam: 1, phase: Math.random() * TAU, idx: -1, lap: 0, sPrev: 0, progress: 0,
@@ -185,8 +189,9 @@ export class Race {
           colors: { hull: col, deck: r() < .5 ? "#F4F1EA" : col, stripe: "#1E2428", vest: ["#FFC83D", "#F0553A", "#2BD4C4", "#F4F1EA"][k % 4], helmet: ["#F4F1EA", "#1E2428", "#FF7A1A"][k % 3], paddle: "#1E2428" } };
         // les rivaux portent souvent un skin du catalogue (même tirage chez tous les joueurs)
         if (r() < .65) { const sk = SKINS[1 + Math.floor(r() * (SKINS.length - 2))]; cfg.pattern = sk.pattern; cfg.stripe = sk.stripe; cfg.colors = { ...sk.colors }; }
-        const lvl = o.aiLevel ?? 1;
-        out.push(mk(cfg, { ai: true, name, label: this.demo ? null : name, skill: (.86 + r() * .1) * lvl, lane: (r() * 2 - 1) * .4, color: col }));
+        // allure : un rival pagaie en rythme comme un bon joueur (×1,2), modulée par le niveau ; chacun a son petit écart
+        const pace = this.demo ? .8 : D.pace;
+        out.push(mk(cfg, { ai: true, name, label: this.demo ? null : name, skill: (.96 + r() * .07) * pace * 1.2, lane: (r() * 2 - 1) * .4, color: col }));
       }
       return out;
     };
@@ -440,13 +445,17 @@ export class Race {
 
   // ---------- IA ----------
   aiThink(b) {
-    const C = this.C, L = b.loc || locate(C, b.x, b.z, b.idx);
+    const C = this.C, L = b.loc || locate(C, b.x, b.z, b.idx), D = this.diff;
     const spd = Math.hypot(b.vx, b.vz);
     const look = 7 + spd * 1.3;
     b.laneT -= 1 / 60;
-    if (b.laneT <= 0 && this.mode !== "sprint") { b.laneT = 2 + this.rand() * 3; b.laneGoal = (this.rand() * 2 - 1) * .45; }
+    if (b.laneT <= 0 && this.mode !== "sprint") { b.laneT = 2 + this.rand() * 3; b.laneGoal = (this.rand() * 2 - 1) * .45 * (1 - D.line * .6); }
     if (b.laneGoal != null) b.lane += (b.laneGoal - b.lane) * .01;
-    let u = b.lane * L.w;
+    // trajectoire : les bons rivaux coupent les virages à la corde
+    const i1 = idxAtS(C, L.s + look * .5), i2 = idxAtS(C, L.s + look * 1.5 + 8);
+    const corner = clamp(wrapA(Math.atan2(C.tx[i2], C.tz[i2]) - Math.atan2(C.tx[i1], C.tz[i1])) * 1.8, -1, 1);
+    b.corner = (b.corner || 0) + (corner - (b.corner || 0)) * .08;
+    let u = b.lane * L.w * (1 - D.line * .6) + b.corner * CORNER_SIGN * Math.max(0, L.w - 2.4) * .6 * D.line;
     // portes
     if (C.gates.length && b.gNext < C.gates.length * C.laps) {
       const g = C.gates[b.gNext % C.gates.length], gAbs = g.s + Math.floor(b.gNext / C.gates.length) * C.L;
@@ -458,7 +467,7 @@ export class Race {
     // rochers
     for (const rk of C.rocks) {
       let ds = C.s[rk.i] - L.s; if (C.closed) { if (ds < -C.L / 2) ds += C.L; if (ds > C.L / 2) ds -= C.L; }
-      if (ds < 0 || ds > 22) continue;
+      if (ds < 0 || ds > 22 + 14 * D.smart) continue;
       const ru = -(rk.x - C.x[rk.i]) * C.tz[rk.i] + (rk.z - C.z[rk.i]) * C.tx[rk.i];
       if (Math.abs(ru - u) < rk.r + 1.5) u = ru + (u >= ru ? 1 : -1) * (rk.r + 1.7);
     }
@@ -466,15 +475,31 @@ export class Race {
     const p = pointAtS(C, L.s + look, u);
     const want = Math.atan2(p.x - b.x, p.z - b.z);
     const diff = wrapA(want - b.a);
-    b.inp.steer = clamp(diff * 2.4 - b.w * .35, -1, 1);
-    b.inp.fwd = Math.abs(diff) > 1.6 ? .4 : 1;
+    b.inp.steer = clamp(diff * (2.4 + .8 * D.smart) - b.w * .35, -1, 1);
+    // les bons rivaux lèvent le pied dans les épingles plutôt que de taper la berge
+    b.inp.fwd = Math.abs(diff) > 1.6 ? .4 : Math.abs(diff) > .7 ? 1 - .35 * D.smart : 1;
     b.inp.back = 0;
     this.powers?.aiThink(b);
-    b.inp.sprint = (b.stam > .55 && Math.abs(diff) < .12) || (b.sprinting && b.stam > .15) ? 1 : 0;
+    b.inp.sprint = (b.stam > .55 - .2 * D.smart && Math.abs(diff) < .12 + .1 * D.smart) || (b.sprinting && b.stam > .15 - .1 * D.smart) ? 1 : 0;
+    // coincé contre un rocher ou une berge : marche arrière en braquant ; au 3e essai, on le remet sur l'eau libre
+    if (this.state === "racing" && !b.finished && !(b.stun > 0)) {
+      b.stuckT = (b.stuckT || 0) + 1 / 60;
+      if (b.stuckT > 1.6) {
+        if (b.progress - (b.stuckP ?? -1e9) < 2.5) {
+          b.stuckN = (b.stuckN || 0) + 1;
+          if (b.stuckN >= 3) {
+            const q = pointAtS(C, L.s + 4, 0), q2 = pointAtS(C, L.s + 9, 0);
+            b.x = q.x; b.z = q.z; b.a = Math.atan2(q2.x - q.x, q2.z - q.z); b.vx = b.vz = b.w = 0; b.idx = idxAtS(C, L.s + 4); b.loc = null; b.stuckN = 0;
+          } else b.unstuck = .9;
+        } else b.stuckN = 0;
+        b.stuckT = 0; b.stuckP = b.progress;
+      }
+      if (b.unstuck > 0) { b.unstuck -= 1 / 60; b.inp.fwd = 0; b.inp.back = 1; b.inp.sprint = 0; b.inp.steer = clamp(-diff * 2, -1, 1); }
+    }
     // bateau trop loin devant le joueur : on lève un peu le pied
     const me = this.players[0];
     b.rubber = 1;
-    if (me && !this.demo) { const gap = b.progress - me.progress; b.rubber = gap > 40 ? .97 : gap < -25 ? 1.12 : gap < -10 ? 1.06 : 1; }
+    if (me && !this.demo) { const gap = b.progress - me.progress; b.rubber = gap > 40 ? D.ahead : gap < -25 ? 1.1 : gap < -10 ? 1.05 : 1; }
   }
 
   // ---------- pagaie : un coup à gauche (Q) ou à droite (D) ----------
@@ -553,7 +578,7 @@ export class Race {
     const sa = Math.sin(b.a), ca = Math.cos(b.a);
     let ux = b.vx - (this.state === "countdown" ? 0 : fx), uz = b.vz - (this.state === "countdown" ? 0 : fz);
     let uf = ux * sa + uz * ca, ul = ux * ca - uz * sa;
-    const mul = (b.skill || 1) * (b.rubber || 1) * (b.finished && b.player != null ? .5 : 1);
+    const mul = (b.skill || 1) * (b.rubber || 1) * (this.gs || 1) * (b.finished && b.player != null ? .5 : 1);
     if (b.player != null && !b.finished) {
       if (b.crew) {
         const on = racing || b.finished, [c0, c1] = b.crew;
@@ -567,11 +592,11 @@ export class Race {
       b.sprinting = sprinting;
       b.stam = clamp(b.stam + (sprinting ? -.3 : .11) * dt, 0, 1);
       const vmax = H.vmax * mul * M.v * (sprinting ? 1.22 : 1) * (b.boost > 0 ? 1.3 : 1);
-      if (inp.fwd > 0) uf += H.accel * M.th * inp.fwd * (sprinting ? 1.5 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
+      if (inp.fwd > 0) uf += H.accel * AI_THRUST * (this.gs || 1) * M.th * inp.fwd * (sprinting ? 1.5 : 1) * Math.max(0, 1 - Math.pow(Math.max(0, uf) / vmax, 2)) * dt;
       if (inp.back > 0) uf -= (uf > 0 ? H.accel * 1.5 : (uf > -1.6 ? H.accel * .7 : 0)) * inp.back * dt;
       const sgn = uf < -.4 ? -1 : 1;
       const tgt = inp.steer * H.turn * (.72 + .28 * Math.min(1, Math.abs(uf) / 3)) * sgn;
-      b.w += (tgt - b.w) * Math.min(1, (b.ai ? 7 : 12) * (M.stun ? .15 : 1) * dt);
+      b.w += (tgt - b.w) * Math.min(1, (b.ai ? 7 + 5 * (this.diff?.smart ?? .5) : 12) * (M.stun ? .15 : 1) * dt);
       inp = inp0;
     }
     uf -= uf * .16 * dt;
@@ -701,7 +726,7 @@ export class Race {
     // estimation pour les IA pas encore arrivées
     const total = C.closed ? C.L * C.laps : C.sEnd - C.sStart;
     for (const b of this.boats) if (!b.finished) {
-      const left = Math.max(0, total - b.progress), sp = Math.max(2, b.H.vmax * b.skill * .9 + (C.cur[0] || 0) * .5);
+      const left = Math.max(0, total - b.progress), sp = Math.max(2, b.H.vmax * b.skill * (this.gs || 1) * .9 + (C.cur[0] || 0) * .5);
       b.time = this.raceT + left / sp; b.total = b.time + b.pen; b.est = true;
     }
     const order = this.boats.slice().sort((a, b) => a.total - b.total);

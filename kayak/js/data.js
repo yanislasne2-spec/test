@@ -83,28 +83,46 @@ export const PRESETS = [
   { id: "erables", name: "Érables en Feu", blurb: "Une boucle rapide à travers la forêt rousse.", mode: "loop", gen: "loop", seed: 307, width: 15, current: 40, rapids: 35, gates: 0, laps: 2, size: .95, wiggle: 1.3, biome: "automne" },
   { id: "cerisiers", name: "Rivière des Cerisiers", blurb: "Pétales roses, lanternes de pierre et portiques rouges.", mode: "ab", gen: "ab", seed: 311, width: 15, current: 50, rapids: 35, gates: 0, laps: 1, size: 1.05, cliffs: .4, biome: "sakura" },
   { id: "jardin", name: "Jardin Flottant", blurb: "Une boucle paisible entre bambous et pavillons.", mode: "loop", gen: "loop", seed: 331, width: 18, current: 25, rapids: 15, gates: 0, laps: 2, size: 1, biome: "sakura" },
+  { id: "aurore", name: "Lac de l'Aurore", blurb: "Une grande boucle tranquille sous les sapins enneigés.", mode: "loop", gen: "loop", seed: 433, width: 21, current: 10, rapids: 5, gates: 0, laps: 2, size: 1.05, biome: "banquise" },
+  { id: "corail", name: "Récif de Corail", blurb: "Eau claire et virages doux entre les îlots de sable.", mode: "loop", gen: "loop", seed: 409, width: 18, current: 25, rapids: 20, gates: 0, laps: 2, size: 1, wiggle: 1.3, biome: "tropical" },
+  { id: "moulin", name: "Rivière du Moulin", blurb: "Le courant forcit entre les granges et les champs de citrouilles.", mode: "ab", gen: "ab", seed: 449, width: 15, current: 55, rapids: 45, gates: 0, laps: 1, size: 1.05, cliffs: .5, biome: "automne" },
+  { id: "cypres", name: "Labyrinthe des Cyprès", blurb: "Une boucle tortueuse et brumeuse : ne perds pas le fil.", mode: "loop", gen: "loop", seed: 443, width: 14, current: 30, rapids: 20, gates: 0, laps: 2, size: .9, wiggle: 1.6, biome: "marais" },
+  { id: "cascades", name: "Cascades d'Émeraude", blurb: "Une descente sauvage de rapide en rapide sous les falaises.", mode: "ab", gen: "ab", seed: 401, width: 13, current: 75, rapids: 70, gates: 0, laps: 1, size: 1.05, cliffs: 1, biome: "foret" },
+  { id: "chenal", name: "Chenal des Pros", blurb: "Des portes à enchaîner dans un courant qui ne pardonne pas.", mode: "ab", gen: "ab", seed: 461, width: 14, current: 70, rapids: 55, gates: 14, laps: 1, size: .85, biome: "foret" },
+  { id: "iceberg", name: "Passe des Icebergs", blurb: "Étroite et rapide, entre deux murs de glace.", mode: "ab", gen: "ab", seed: 463, width: 13, current: 75, rapids: 70, gates: 0, laps: 1, size: 1, cliffs: 1, biome: "banquise" },
+  { id: "mesa", name: "Méandres de la Mesa", blurb: "De longues courbes au pied des buttes rouges.", mode: "ab", gen: "meander", seed: 439, width: 16, current: 40, rapids: 30, gates: 0, laps: 1, size: 1.1, cliffs: .9, biome: "canyon" },
+  { id: "jungle", name: "Jungle Profonde", blurb: "Une descente rapide sous les lianes et les palmiers.", mode: "ab", gen: "ab", seed: 419, width: 13, current: 65, rapids: 60, gates: 0, laps: 1, size: 1, cliffs: .5, biome: "tropical" },
+  { id: "bambous", name: "Torrent des Bambous", blurb: "Ça file entre les bambous et les portiques rouges.", mode: "ab", gen: "ab", seed: 457, width: 13, current: 70, rapids: 60, gates: 0, laps: 1, size: 1, cliffs: .6, biome: "sakura" },
+  { id: "cendres", name: "Vallée des Cendres", blurb: "Des méandres de lave sous un ciel de braise.", mode: "ab", gen: "meander", seed: 421, width: 15, current: 45, rapids: 40, gates: 0, laps: 1, size: 1.05, biome: "lave" },
+  { id: "magma", name: "Chaudron de Magma", blurb: "Une boucle serrée qui bouillonne au cœur du volcan.", mode: "loop", gen: "loop", seed: 431, width: 13, current: 55, rapids: 50, gates: 0, laps: 2, size: .9, wiggle: 1.7, biome: "lave" },
 ];
 
 // ---------- championnats ----------
 // six coupes de quatre rivières : des points à chaque arrivée, un trophée selon le classement final
 export const CUPS = [
-  { id: "source", name: "Coupe Source", icon: "💧", tone: "uncommon", rivers: ["lac", "meandres", "doree", "jardin"], blurb: "Eau calme et grandes courbes : pour se mettre en jambes." },
-  { id: "ecume", name: "Coupe Écume", icon: "🫧", tone: "rare", rivers: ["lagon", "stade", "cerisiers", "lucioles"], blurb: "Du lagon au marais de nuit, en passant par les cerisiers." },
-  { id: "torrent", name: "Coupe Torrent", icon: "🌲", tone: "uncommon", rivers: ["serpent", "erables", "bayou", "gorges"], blurb: "Virages, brume et rapides : ça commence à secouer." },
-  { id: "glacier", name: "Coupe Glacier", icon: "❄️", tone: "rare", rivers: ["banquise", "fjord", "olympique", "glacier"], blurb: "Glace, falaises et torrents : accroche-toi à ta pagaie." },
-  { id: "soleil", name: "Coupe Soleil", icon: "☀️", tone: "epic", rivers: ["oasis", "delta", "mangrove", "grandcanyon"], blurb: "Des tropiques au désert, sous un soleil de plomb." },
-  { id: "volcan", name: "Coupe Volcan", icon: "🌋", tone: "legend", rivers: ["coyote", "polaire", "enfer", "volcan"], blurb: "La coupe des champions, jusqu'à la coulée de lave." },
+  { id: "source", name: "Coupe Source", icon: "💧", tone: "uncommon", rivers: ["lac", "meandres", "doree", "jardin", "aurore", "corail"], blurb: "Eau calme et grandes courbes : pour se mettre en jambes." },
+  { id: "ecume", name: "Coupe Écume", icon: "🫧", tone: "rare", rivers: ["lagon", "stade", "cerisiers", "lucioles", "delta", "moulin"], blurb: "Du lagon au marais de nuit, en passant par les cerisiers." },
+  { id: "torrent", name: "Coupe Torrent", icon: "🌲", tone: "uncommon", rivers: ["serpent", "erables", "bayou", "cypres", "cascades", "gorges"], blurb: "Virages, brume et rapides : ça commence à secouer." },
+  { id: "glacier", name: "Coupe Glacier", icon: "❄️", tone: "rare", rivers: ["banquise", "fjord", "chenal", "olympique", "iceberg", "glacier"], blurb: "Glace, falaises et torrents : accroche-toi à ta pagaie." },
+  { id: "soleil", name: "Coupe Soleil", icon: "☀️", tone: "epic", rivers: ["oasis", "mesa", "jungle", "mangrove", "bambous", "grandcanyon"], blurb: "Des tropiques au désert, sous un soleil de plomb." },
+  { id: "volcan", name: "Coupe Volcan", icon: "🌋", tone: "legend", rivers: ["cendres", "coyote", "polaire", "magma", "enfer", "volcan"], blurb: "La coupe des champions, jusqu'à la coulée de lave." },
 ];
-export const CUP_CLASSES = [
-  { id: "balade", name: "Balade", ai: .86, coins: 1 },
-  { id: "pro", name: "Compétition", ai: .97, coins: 1.5 },
-  { id: "elite", name: "Élite", ai: 1.06, coins: 2.2 },
+// niveaux de difficulté : pace = allure des rivaux, speed = vitesse de toute la course (comme les cylindrées),
+// line = trajectoire à la corde, smart = usage des bonus et du sprint, ahead = lève le pied quand le rival est loin devant
+export const DIFFS = [
+  { id: "balade", name: "Balade", icon: "🌿", pace: .84, speed: .94, line: .15, smart: .25, ahead: .93, coins: 1, note: "Rivaux tranquilles et course un peu plus lente : idéal pour découvrir." },
+  { id: "pro", name: "Compétition", short: "Compét.", icon: "🏅", pace: 1.02, speed: 1, line: .55, smart: .6, ahead: .98, coins: 1.5, note: "Des rivaux sérieux qui prennent les virages à la corde. Gouttes ×1,5." },
+  { id: "elite", name: "Élite", icon: "🔥", pace: 1.09, speed: 1.08, line: .85, smart: .85, ahead: 1, coins: 2.2, note: "Course plus rapide, rivaux sans pitié : sprint et bonus au bon moment obligatoires. Gouttes ×2,2." },
+  { id: "legende", name: "Légende", icon: "👑", pace: 1.1, speed: 1.18, line: 1, smart: 1, ahead: 1, coins: 3, note: "La vitesse maximale et les meilleurs rivaux. Débloquée par un trophée en Élite. Gouttes ×3." },
+  { id: "miroir", name: "Miroir", icon: "🪞", pace: 1.09, speed: 1.08, line: .85, smart: .85, ahead: 1, coins: 2.6, mirror: true, note: "Les rivières à l'envers, rivaux de niveau Élite. Débloqué par un trophée en Légende. Gouttes ×2,6." },
 ];
+export const CUP_CLASSES = DIFFS;
+export const diffById = id => DIFFS.find(d => d.id === id) || DIFFS[1];
 export const CUP_POINTS = [15, 12, 10, 8, 7, 6, 5, 4];
 
 // ---------- modes ----------
 export const MODES = [
-  { id: "cups", title: "Championnats", text: "Six coupes de quatre rivières : des points à chaque course, un trophée au bout.", tag: "Nouveau", art: { preset: "grandcanyon" } },
+  { id: "cups", title: "Championnats", text: "Six coupes de six rivières, cinq niveaux de difficulté : des points à chaque course, un trophée au bout.", tag: "Nouveau", art: { preset: "grandcanyon" } },
   { id: "draw", title: "Dessine & pagaie", text: "Trace une rivière sur le tableau et descends-la tout de suite.", tag: "Tableau", art: { preset: "serpent" } },
   { id: "online", title: "Duo en ligne", text: "Un kayak tandem, deux PC : l'un pagaie à l'avant, l'autre à l'arrière.", tag: "En ligne", art: { preset: "gorges" } },
   { id: "duo", title: "À deux", text: "Écran partagé : duel ou à deux contre les rivaux. Clavier, manettes ou tactile.", tag: "2 joueurs", art: { preset: "stade" } },
@@ -115,13 +133,13 @@ export const MODES = [
   { id: "descente", title: "Descente", text: "De A à B, toujours plus vite, contre cinq rivaux.", art: { preset: "gorges" } },
   { id: "sprint", title: "Sprint 200 m", text: "Ligne droite, eau plate, cinq couloirs. Pure puissance.", art: { sprint: true } },
   { id: "cross", title: "Kayak-cross", text: "Quatre bateaux, départ groupé, contacts autorisés.", art: { preset: "glacier" } },
-  { id: "rivers", title: "Rivières célèbres", text: "Vingt-quatre parcours dans huit biomes, de la banquise au canyon.", art: { preset: "delta" } },
+  { id: "rivers", title: "Rivières célèbres", text: "Trente-six parcours dans huit biomes, de la banquise au canyon.", art: { preset: "delta" } },
 ];
 
 // ---------- sauvegarde ----------
 const KEY = "pagaie-v1";
 const DEF = { coins: 300, boats: STARTER_BOATS, sel: "s1", owned: ["slalom", "descente", "canoe", "sitontop"], rivers: [], draft: null,
-  times: {}, ghosts: {}, cups: {}, stats: { races: 0, wins: 0, meters: 0, seconds: 0, gates: 0, podiums: 0 }, reward: { last: "", streak: 0 }, settings: { cam: 0 } };
+  times: {}, ghosts: {}, cups: {}, stats: { races: 0, wins: 0, meters: 0, seconds: 0, gates: 0, podiums: 0 }, reward: { last: "", streak: 0 }, settings: { cam: 0, diff: "pro" } };
 let S;
 export function load() {
   try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || "{}")); }

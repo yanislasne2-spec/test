@@ -1,7 +1,7 @@
 // Combat et bonus : coup de pied (Espace), jauge « Super » qui se charge au rythme, et neuf bonus (E)
 // tirés selon le classement : les premiers reçoivent plutôt de quoi se défendre, les derniers de quoi attaquer.
-import { THREE } from "./world.js?v=15";
-import { pointAtS } from "./course.js?v=15";
+import { THREE } from "./world.js?v=16";
+import { pointAtS } from "./course.js?v=16";
 
 const TAU = Math.PI * 2;
 // w(f) : poids du tirage, f = 0 en tête de course, 1 en dernière position
@@ -227,8 +227,8 @@ export class Powers {
   aiThink(b) {
     const R = this.R;
     if (R.puppet || R.state !== "racing" || b.finished || b.stun > 0) return;
-    if (b.ready) { b.aiPowT -= 1 / 60; const hold = b.ready === "bulle" && b.aiPowT > -6 && !R.boats.some(o => o !== b && (o.pow === "tornade" || o.pow === "vague" || o.ready === "orage")); if (b.aiPowT <= 0 && !hold) { this.use(b); b.aiPowT = 2 + R.rand() * 4; } }
-    if (b.hitCd <= 0 && R.rand() < .012) {
+    if (b.ready) { b.aiPowT -= 1 / 60; const hold = b.ready === "bulle" && b.aiPowT > -6 && !R.boats.some(o => o !== b && (o.pow === "tornade" || o.pow === "vague" || o.ready === "orage")); if (b.aiPowT <= 0 && !hold) { this.use(b); b.aiPowT = (2 + R.rand() * 4) * (1.25 - .75 * (R.diff?.smart ?? .5)); } }
+    if (b.hitCd <= 0 && R.rand() < .006 + .014 * (R.diff?.smart ?? .5)) {
       const near = R.boats.some(o => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < 3);
       if (near) this.tryHit(b); else b.hitCd = .3;
     }
@@ -251,7 +251,7 @@ export class Powers {
       if (b.stun > 0) { b.stun -= dt; }
       if (b.stars) { b.stars.visible = b.stun > 0; if (b.stun > 0) b.stars.rotation.y += dt * 8; }
       // l'IA charge sa jauge en pagayant
-      if (b.ai && !b.pow && !b.ready && R.state === "racing" && !R.demo && !R.puppet) { b.charge += dt * .042 * (b.skill || 1); if (b.charge >= 1) this.grant(b); }
+      if (b.ai && !b.pow && !b.ready && R.state === "racing" && !R.demo && !R.puppet) { b.charge += dt * .042 * (.75 + .45 * (R.diff?.smart ?? .5)); if (b.charge >= 1) this.grant(b); }
       if (!b.pow) continue;
       b.powT = R.puppet ? Math.max(0, b.powT - dt) : b.powT - dt;
       const ud = b.mesh.userData, k = Math.min(1, (POWERS[b.pow].dur - b.powT) * 4, b.powT * 4); // apparition / disparition en douceur
