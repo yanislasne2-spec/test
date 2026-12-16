@@ -114,6 +114,36 @@ addEventListener('scroll', queueScroll, { passive: true });
 addEventListener('resize', queueScroll);
 addEventListener('scroll', () => $('.nav').classList.toggle('scrolled', scrollY > 40), { passive: true });
 
+/* ================= DÉFILEMENT DOUX =================
+   Souris et trackpad : chaque cran avance moins loin, puis la page glisse avec de l'inertie.
+   Le tactile garde le défilement natif du téléphone. Désactivé si les animations sont réduites. */
+(() => {
+  if (reduce || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const SPEED = .5;   // part du cran de molette réellement parcourue
+  const EASE = .075;  // inertie : plus petit = plus lent et plus fluide
+  let target = scrollY, cur = scrollY, raf = 0, ours = false;
+  const maxY = () => document.documentElement.scrollHeight - innerHeight;
+  const blocked = e => e.ctrlKey || $('.lb.open') || (e.target.closest && e.target.closest('.mp'));
+  const loop = () => {
+    cur += (target - cur) * EASE;
+    if (Math.abs(target - cur) < .4) cur = target;
+    ours = true; window.scrollTo({ top: cur, behavior: 'instant' });
+    raf = cur !== target ? requestAnimationFrame(loop) : 0;
+  };
+  addEventListener('wheel', e => {
+    if (blocked(e) || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+    if (!raf) target = cur = scrollY;
+    target = Math.min(maxY(), Math.max(0, target + e.deltaY * unit * SPEED));
+    if (!raf) raf = requestAnimationFrame(loop);
+  }, { passive: false });
+  // clavier, barre de défilement, liens d'ancre : on se recale sur la vraie position
+  addEventListener('scroll', () => { if (ours) { ours = false; return; } if (!raf) target = cur = scrollY; }, { passive: true });
+  addEventListener('keydown', () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } target = cur = scrollY; });
+})();
+
+
 /* ================= ÉCRAN DE CHARGEMENT ================= */
 function runLoader() {
   const loader = $('#loader');
@@ -342,7 +372,7 @@ if (HOME) {
     bindShots(track);
     const imgs = $$('img', track), figs = $$('.hs-item', track);
     let span = 0, lastHs = 0;
-    const size = () => { span = Math.max(0, track.scrollWidth - innerWidth); sec.style.height = (span + innerHeight) + 'px'; };
+    const size = () => { span = Math.max(0, track.scrollWidth - innerWidth); sec.style.height = (span * 1.6 + innerHeight) + 'px'; };
     size(); addEventListener('resize', size);
     imgs.forEach(im => im.addEventListener('load', size, { once: true }));
     scrollFx.push(() => {
@@ -704,16 +734,16 @@ queueScroll();
     portal.innerHTML = `<div class="portal-in"><span class="portal-k">• Sélection</span><b class="portal-n">${n ? esc(String(+n)) + ' images' : 'la sélection'}</b></div>`;
     document.body.append(portal);
     scrollFx.push(() => {
-      const H = hero.offsetHeight || innerHeight, p = scrollY / H;
-      if (p <= .05 || p >= 1) { portal.style.visibility = 'hidden'; return; }
+      const H = (hero.offsetHeight || innerHeight) * 2, p = scrollY / H; // l'accueil reste figé une hauteur d'écran de plus
+      if (p <= .03 || p >= 1) { portal.style.visibility = 'hidden'; return; }
       portal.style.visibility = 'visible';
       const r = dotEl.getBoundingClientRect(), fs = parseFloat(getComputedStyle(dotEl).fontSize);
       const x = r.left + r.width / 2, y = r.top + fs * .13, r0 = fs * .095;
       const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
-      const g = smooth(.05, .52, p), lift = smooth(.68, 1, p);
+      const g = smooth(.03, .42, p), lift = smooth(.58, 1, p);
       if (lift <= 0) portal.style.clipPath = `circle(${(r0 + (far - r0) * g * g).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
       else { const rr = (1 - lift) * 56; portal.style.clipPath = `inset(0 0 ${(lift * 100).toFixed(2)}% 0 round 0 0 ${rr.toFixed(1)}px ${rr.toFixed(1)}px)`; }
-      portal.style.setProperty('--lbl', (smooth(.42, .58, p) * (1 - smooth(.72, .9, p))).toFixed(3));
+      portal.style.setProperty('--lbl', (smooth(.3, .44, p) * (1 - smooth(.64, .82, p))).toFixed(3));
     });
   }
   queueScroll();

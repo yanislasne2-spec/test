@@ -397,7 +397,7 @@ html.pt-enter .pt .pt-label{opacity:1;transform:none;transition:none}
 .sheets main > section::after,.sheets main > #gallery-sections::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;
   border-radius:inherit;background:var(--shade-c,#000);opacity:var(--shade,0)}
 html[data-theme="papier"].sheets,html[data-theme="aube"].sheets{--shade-c:#0a0909}
-.sheets .hero{background:var(--ink)}
+.sheets .hero{background:var(--ink);margin-bottom:100svh} /* l'accueil reste figé pendant que le point s'ouvre */
 /* le halo du curseur passe au-dessus des feuilles */
 .sheets .dots-glow{z-index:2;mix-blend-mode:screen}
 html[data-theme="papier"] .dots-glow,html[data-theme="aube"] .dots-glow{mix-blend-mode:normal}
