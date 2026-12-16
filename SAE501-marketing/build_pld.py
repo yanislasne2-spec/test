@@ -1,7 +1,8 @@
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter as L
-OUT='/tmp/claude-0/-home-user-test/3f580401-dccc-54df-98cd-620058e14ccb/scratchpad/pldnew/'
+import os
+OUT=os.path.dirname(os.path.abspath(__file__))+'/'
 M=['Mars 2027','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre','Janvier 2028','Février 2028']
 # name, unit label, cu, per_unit_people, q300, q100, part%, taux%, cal300{monthidx:label}, cal100, source
 A=[
@@ -9,14 +10,14 @@ A=[
  ('Abribus Blois, réseau 34 faces','semaine',3096,66900,8,2,60,0.10,{1:'2 sem.',3:'2 sem.',6:'2 sem.',9:'2 sem.'},{1:'2 sem.'},"Adintime, réseau Blois 34 faces : 3 096 € HT la semaine. 66 900 personnes par semaine (ratio du cours : 90 abris = 177 000 contacts, appliqué à 34 faces)."),
  ('Impression affiches abribus','affiche',3.45,0,136,34,None,None,{1:'',3:'',6:'',9:''},{1:''},"Cours (tarifs supports) : 3,45 € l'affiche. 34 affiches par vague."),
  ('Affichage 4×3 Blois, 18 faces','semaine',2500,45000,4,1,60,0.08,{1:'2 sem.',4:'2 sem.'},{1:'1 sem.'},"Devis relevé par l'équipe 2025-2026 : 18 faces à 2 500 € HT, 45 035 personnes en 7 jours."),
- ('Impression et pose 4×3','vague',230,0,2,1,None,None,{1:'',4:''},{1:''},"Devis relevé par l'équipe 2025-2026 : 230 € HT par vague."),
- ('Arrière de bus Azalys, 19 bus','semaine',1960,50500,6,2,65,0.08,{1:'2 sem.',6:'2 sem.',9:'2 sem.'},{1:'2 sem.'},"Devis relevé par l'équipe 2025-2026 : 1 960 € HT la semaine. Contacts : ratio du cours (47 bus = 125 000 contacts) appliqué à 19 bus."),
+ ('Impression et pose 4×3','vague',230,0,2,0,None,None,{1:'',4:''},{1:''},"Devis relevé par l'équipe 2025-2026 : 230 € HT par vague."),
+ ('Arrière de bus Azalys, 19 bus','semaine',1960,50500,6,1,65,0.08,{1:'2 sem.',6:'2 sem.',9:'2 sem.'},{1:'1 sem.'},"Devis relevé par l'équipe 2025-2026 : 1 960 € HT la semaine. Contacts : ratio du cours (47 bus = 125 000 contacts) appliqué à 19 bus."),
  ('Presse : La Nouvelle République, édition Loir-et-Cher','page',3500,100000,4,2,40,0.05,{1:'1 page',3:'1 page',7:'1 page',9:'1 page'},{1:'1 page',7:'1 page'},"Cours : page en semaine 3 500 €. Environ 100 000 lecteurs par édition (hypothèse à partir de 513 000 lecteurs sur 5 départements)."),
  ('Presse : La République du Centre (Orléans)','page',3500,167000,2,0,25,0.03,{1:'1 page',4:'1 page'},{},"Cours : 167 000 lecteurs, 3 500 € la page en semaine."),
  ('Radio locale ici Orléans / ici Touraine, spot 30 s','semaine',1000,60000,6,0,45,0.03,{1:'2 sem.',3:'2 sem.',7:'2 sem.'},{},"Cours : spot local 200 à 1 500 € la semaine. Contacts par semaine : hypothèse équipe."),
  ('Création du spot radio','spot',800,0,1,0,None,None,{0:''},{},"Cours : création d'un spot radio 300 à 1 000 €."),
- ("Cinéma Cap'Ciné Blois, 5 salles, spot 10 s, 1 an",'contrat annuel',8900,127500,1,1,70,0.20,{i:'' for i in range(1,12)},{i:'' for i in range(1,12)},"Devis relevé par l'équipe 2025-2026 : 8 900 € par an. Contacts : 5/11 des 280 549 entrées 2022 (CNC)."),
- ('Montage du spot cinéma (à partir du tutoriel)','spot',1500,0,1,1,None,None,{0:''},{0:''},"Hypothèse équipe."),
+ ("Cinéma Cap'Ciné Blois, 5 salles, spot 10 s, 1 an",'contrat annuel',8900,127500,1,0,70,0.20,{i:'' for i in range(1,12)},{i:'' for i in range(1,12)},"Devis relevé par l'équipe 2025-2026 : 8 900 € par an. Contacts : 5/11 des 280 549 entrées 2022 (CNC)."),
+ ('Montage du spot cinéma (à partir du tutoriel)','spot',1500,0,1,0,None,None,{0:''},{},"Hypothèse équipe."),
  ('Écrans DOOH salles de sport et de spectacle','semaine',2000,15000,4,0,70,0.08,{6:'2 sem.',10:'2 sem.'},{},"Cours : DOOH à partir de 2 000 € la semaine. Contacts : hypothèse équipe."),
  ('Flyers A6 papier recyclé (commerces, office de tourisme, université)','flyer',0.06,1,20000,10000,80,1.50,{i:'' for i in range(0,7)},{i:'' for i in range(0,7)},"Cours : rendement d'un document non adressé 1,5 %. Coût impression et création : hypothèse équipe."),
  ('Goodies PAZAPA (tote bags, stickers) sur les événements','goodie',1.5,1,5000,2000,90,5.00,{3:'',6:'',7:'',9:''},{3:'',7:''},"Cours : 0,50 à 2 € le goodie. Remis contre un scan du QR code (hypothèse 5 %)."),
@@ -24,24 +25,24 @@ A=[
 ]),
 ('EN LIGNE',[
  ('Publicité Instagram + Facebook, ciblage 50 km','1 000 impressions',10,1000,4000,900,60,0.06,{1:'',2:'',3:'',4:'',5:'',6:'',9:''},{1:'',2:'',4:'',5:''},"CPM France 10 à 20 € (La Fabrique du Net). Taux de clic 0,9 % et installation 4 % (cours)."),
- ('Publicité TikTok (In-Feed et Spark Ads)','1 000 impressions',6,1000,4500,1200,50,0.08,{1:'',2:'',4:'',5:'',7:''},{1:'',2:'',7:''},"CPM TikTok France 3 à 8 € (Adintime). Taux de clic 1 % et installation 4 % (cours)."),
- ('Google Ads Search (« que faire à Blois »…)','clic',0.5,14.9,40000,12000,90,0.30,{1:'',2:'',3:'',4:'',5:'',6:'',9:''},{1:'',2:'',3:'',4:'',5:''},"Coût par clic 0,50 € retenu. Taux de clic 6,7 % (cours) : 14,9 impressions par clic. 4 % des clics installent."),
+ ('Publicité TikTok (In-Feed et Spark Ads)','1 000 impressions',6,1000,4500,1465,50,0.08,{1:'',2:'',4:'',5:'',7:''},{1:'',2:'',7:''},"CPM TikTok France 3 à 8 € (Adintime). Taux de clic 1 % et installation 4 % (cours)."),
+ ('Google Ads Search (« que faire à Blois »…)','clic',0.5,14.9,40000,24000,90,0.30,{1:'',2:'',3:'',4:'',5:'',6:'',9:''},{1:'',2:'',3:'',4:'',5:''},"Coût par clic 0,50 € retenu. Taux de clic 6,7 % (cours) : 14,9 impressions par clic. 4 % des clics installent."),
  ('Google Display + retargeting','1 000 impressions',3.8,1000,3000,800,70,0.03,{1:'',2:'',3:'',4:'',5:'',6:''},{1:'',2:'',3:''},"Cours : CPM display 3,80 €, taux de clic 0,46 %, installation 4 %."),
  ('Campagne en anglais (Meta + Google), Royaume-Uni et Irlande','1 000 impressions',10,1000,800,0,40,0.04,{2:'',3:'',4:'',5:''},{},"Lignes Tours-Londres et Tours-Dublin. CPM Meta 10 €."),
  ('Nano-influenceurs locaux (1 Reel)','Reel',150,5000,15,8,60,0.20,{1:'5 Reels',3:'5 Reels',6:'5 Reels'},{1:'4 Reels',3:'4 Reels'},"Reel nano-influenceur 50 à 200 € (La Fabrique du Net). Vues : hypothèse."),
- ('Micro-influenceurs Val de Loire (post + story)','collaboration',2000,30000,4,1,60,0.20,{2:'2 collab.',4:'2 collab.'},{2:'1 collab.'},"Kolsquare 2026 : post micro-influenceur, médiane 1 946 €. Vues : hypothèse."),
- ('Jeu-concours dans l’appli (lots + relais)','campagne',2500,10000,2,1,90,5.00,{1:'',2:'',9:'Noël'},{1:''},"Lots : entrées au château, paniers des commerçants. Participation via l'appli. Hypothèse 5 %."),
- ('Parrainage avec code avantage','filleul',2,6.7,1500,750,90,15.00,{i:'' for i in range(2,12)},{i:'' for i in range(2,12)},"Bon de 2 € chez un commerçant par filleul. Hypothèse : 15 % des invitations aboutissent."),
- ('Référencement : landing page, fiches App Store et Google Play (FR/EN)','forfait',6000,30000,1,0.5,90,4.00,{i:'' for i in range(0,12)},{i:'' for i in range(0,12)},"Hypothèse équipe : 30 000 visites par an, installation 4 % (cours)."),
+ ('Micro-influenceurs Val de Loire (post + story)','collaboration',2000,30000,4,0,60,0.20,{2:'2 collab.',4:'2 collab.'},{2:'1 collab.'},"Kolsquare 2026 : post micro-influenceur, médiane 1 946 €. Vues : hypothèse."),
+ ('Jeu-concours dans l’appli (lots + relais)','campagne',2500,10000,2,2,90,5.00,{1:'',2:'',9:'Noël'},{1:'',9:'Noël'},"Lots : entrées au château, paniers des commerçants. Participation via l'appli. Hypothèse 5 %."),
+ ('Parrainage avec code avantage','filleul',2,6.7,1500,1500,90,15.00,{i:'' for i in range(2,12)},{i:'' for i in range(2,12)},"Bon de 2 € chez un commerçant par filleul. Hypothèse : 15 % des invitations aboutissent."),
+ ('Référencement : landing page, fiches App Store et Google Play (FR/EN)','forfait',6000,30000,1,1,90,4.00,{i:'' for i in range(0,12)},{i:'' for i in range(0,12)},"Hypothèse équipe : 30 000 visites par an, installation 4 % (cours)."),
 ]),
 ('SYNERGIES LOCALES',[
  ('Emailing via les bases partenaires (office de tourisme, Ville, Fondation du Doute)','e-mail',0.04,1,40000,30000,85,1.00,{1:'',3:'',6:'',9:''},{1:'',6:''},"Cours : rendement mailing 10 % sur clients fidèles ; 1 % retenu car la base n'est pas celle de PAZAPA."),
  ('Journaux municipaux et site de la Ville / Agglopolys','parution',500,25000,2,2,80,0.50,{1:'',6:''},{1:'',6:''},"La Ville est commanditaire : espace offert, seule la maquette est payée. 25 000 exemplaires : à confirmer."),
  ('Kit vitrine commerçants partenaires (vitrophanie + présentoir QR)','commerce',25,6000,60,40,60,0.10,{i:'' for i in range(0,12)},{i:'' for i in range(0,12)},"Hypothèse : 500 passages par mois devant la vitrine sur 12 mois."),
- ('Partenariat Château royal et Maison de la Magie (QR code sur les billets)','saison',6000,468000,1,0.5,70,0.50,{i:'' for i in range(1,9)},{i:'' for i in range(1,9)},"Fréquentation 2023 : château 359 082 entrées, Maison de la Magie 117 993 (ADT 41)."),
+ ('Partenariat Château royal et Maison de la Magie (QR code sur les billets)','saison',6000,468000,1,1,70,0.50,{i:'' for i in range(1,9)},{i:'' for i in range(1,9)},"Fréquentation 2023 : château 359 082 entrées, Maison de la Magie 117 993 (ADT 41)."),
 ]),
 ('INTERNATIONAL',[
- ('Affichage gare de Blois-Chambord','semaine',1500,33600,8,4,60,0.08,{1:'2 sem.',2:'2 sem.',4:'2 sem.',5:'2 sem.'},{1:'2 sem.',2:'2 sem.'},"1 750 000 voyageurs par an (préfecture, 2024), soit 33 600 par semaine. Tarif : hypothèse, devis à demander."),
+ ('Affichage gare de Blois-Chambord','semaine',1500,33600,8,2,60,0.08,{1:'2 sem.',2:'2 sem.',4:'2 sem.',5:'2 sem.'},{1:'2 sem.'},"1 750 000 voyageurs par an (préfecture, 2024), soit 33 600 par semaine. Tarif : hypothèse, devis à demander."),
  ('Affichage aéroport de Tours (hall arrivées)','mois',800,10800,6,0,30,0.20,{i:'' for i in range(1,7)},{},"Aéroport de Tours : 200 000 passagers par an. Tarif : hypothèse, devis à demander."),
  ('Office de tourisme Blois Chambord (présentoir, guide, plan)','saison',1500,118000,1,1,85,1.00,{i:'' for i in range(1,8)},{i:'' for i in range(1,8)},"87 975 visiteurs par an + plan de Blois 30 000 exemplaires. Coût : hypothèse."),
  ('Flyers FR/EN et présentoirs dans 40 hôtels et campings','hébergement',30,1500,40,20,80,1.00,{i:'' for i in range(1,7)},{i:'' for i in range(1,7)},"Hypothèse : 1 500 clients par hébergement et par saison."),
