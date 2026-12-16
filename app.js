@@ -607,6 +607,118 @@ if (!HOME) addEventListener('hashchange', () => { renderGallery(); renderSeries(
 runLoader();
 queueScroll();
 
+/* ================= TRANSITIONS VERTICALES =================
+   Tout est lié au défilement (on remonte = ça se rejoue à l'envers).
+   1. le point du i s'ouvre en plein écran, puis se lève comme un rideau sur la sélection (accueil)
+   2. les sections sont des feuilles : chacune glisse sur la précédente, qui recule et s'assombrit
+   3. les séries défilent en colonnes décalées · 4. les photos se dévoilent de bas en haut
+   5. le pied de page se révèle sous le site, le point du wordmark tombe et rebondit */
+(() => {
+  if (reduce) return;
+  const main = $('main'); if (!main) return;
+  const root = document.documentElement;
+  root.classList.add('sheets');
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const bounce = x => { // easeOutBounce
+    const n = 7.5625, d = 2.75;
+    if (x < 1 / d) return n * x * x;
+    if (x < 2 / d) { const y = x - 1.5 / d; return n * y * y + .75; }
+    if (x < 2.5 / d) { const y = x - 2.25 / d; return n * y * y + .9375; }
+    const y = x - 2.625 / d; return n * y * y + .984375;
+  };
+  const sheets = $$('main > section, main > #gallery-sections');
+  const foot = $('.foot');
+
+  // une feuille plus haute que l'écran se fige quand son bas touche le bas de l'écran
+  const stick = () => sheets.forEach((s, i) => {
+    s.style.zIndex = i + 1;
+    s.style.setProperty('--stick', Math.min(0, innerHeight - s.offsetHeight) + 'px');
+  });
+  stick(); addEventListener('resize', stick);
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => { stick(); queueScroll(); }); sheets.forEach(s => ro.observe(s)); }
+
+  const kids = s => [...s.children];
+  scrollFx.push(() => {
+    const ih = innerHeight;
+    const mainBottom = main.getBoundingClientRect().bottom;
+    const footP = foot ? clamp((ih - mainBottom) / foot.offsetHeight) : 0;
+    const light = ['papier', 'aube'].includes(root.dataset.theme);
+    sheets.forEach((s, i) => {
+      const next = sheets[i + 1], top = s.getBoundingClientRect().top;
+      // arrivée : coins arrondis qui se redressent + ombre portée vers le haut
+      if (i > 0) {
+        const e = clamp((ih - top) / ih);
+        s.style.setProperty('--rad', ((1 - e) * 48).toFixed(1) + 'px');
+        s.style.setProperty('--lift', (e < 1 ? .45 * (1 - e * .6) : 0).toFixed(3));
+      }
+      // recouvrement par la feuille suivante (ou par le pied de page pour la dernière)
+      const c = next ? clamp((ih - next.getBoundingClientRect().top) / ih) : footP;
+      s.style.setProperty('--shade', (c * (light ? .3 : .62)).toFixed(3));
+      if (s.id === 'hero') return; // l'accueil a déjà sa propre parallaxe
+      const stuck = -(parseFloat(s.style.getPropertyValue('--stick')) || 0);
+      const sc = 1 - c * .07, ty = -c * ih * .06, ox = s.offsetWidth / 2, oy = Math.min(s.offsetHeight, stuck + ih * .5);
+      kids(s).forEach(k => {
+        if (c <= 0) { k.style.scale = ''; k.style.translate = ''; return; }
+        k.style.transformOrigin = `${ox - k.offsetLeft}px ${oy - k.offsetTop}px`;
+        k.style.scale = sc.toFixed(4); k.style.translate = `0 ${ty.toFixed(1)}px`;
+      });
+    });
+
+    // 3. séries : chaque colonne a sa vitesse
+    $$('.series').forEach(list => {
+      const cards = $$('.serie', list), cols = getComputedStyle(list).gridTemplateColumns.split(' ').length || 1;
+      const speed = [0, .16, .05, .22];
+      cards.forEach((card, k) => {
+        const r = card.getBoundingClientRect(); if (r.bottom < -200 || r.top > ih + 200) return;
+        const off = (r.top + r.height / 2 - ih / 2) / ih;
+        card.style.translate = `0 ${(off * speed[(k % cols) % 4] * ih).toFixed(1)}px`;
+      });
+    });
+
+    // 4. photos dévoilées de bas en haut, l'image glisse en sens inverse
+    $$('.about-photo, .contact-photo').forEach(el => {
+      const r = el.getBoundingClientRect(), e = smooth(0, 1, (ih - r.top) / (ih * .85));
+      el.style.clipPath = `inset(${((1 - e) * 100).toFixed(2)}% 0 0 0)`;
+      const img = el.querySelector('img'); if (img) img.style.translate = `0 ${((1 - e) * -14).toFixed(2)}%`;
+    });
+
+    // 5. pied de page : le wordmark monte, le point tombe et rebondit
+    const wm = $('.foot-wm');
+    if (foot && wm) {
+      const d = smooth(.35, 1, footP), b = bounce(d);
+      wm.style.setProperty('--wm-y', ((1 - smooth(0, .7, footP)) * 40).toFixed(1) + '%');
+      wm.style.setProperty('--drop', ((1 - b) * -ih * .7).toFixed(1) + 'px');
+      const sq = d > .3 && d < .98 ? Math.max(0, 1 - Math.abs(b - 1) * 12) : 0; // écrasement au contact
+      wm.style.setProperty('--squash-x', (1 + sq * .18).toFixed(3));
+      wm.style.setProperty('--squash-y', (1 - sq * .18).toFixed(3));
+    }
+  });
+
+  // 1. le point s'ouvre (accueil uniquement)
+  const hero = $('#hero'), dotEl = $('.hero-name .wm-i');
+  if (HOME && hero && dotEl) {
+    const portal = document.createElement('div');
+    portal.className = 'portal'; portal.setAttribute('aria-hidden', 'true');
+    const n = ($('#hs-total') && $('#hs-total').textContent) || '';
+    portal.innerHTML = `<div class="portal-in"><span class="portal-k">• Sélection</span><b class="portal-n">${n ? esc(String(+n)) + ' images' : 'la sélection'}</b></div>`;
+    document.body.append(portal);
+    scrollFx.push(() => {
+      const H = hero.offsetHeight || innerHeight, p = scrollY / H;
+      if (p <= .05 || p >= 1) { portal.style.visibility = 'hidden'; return; }
+      portal.style.visibility = 'visible';
+      const r = dotEl.getBoundingClientRect(), fs = parseFloat(getComputedStyle(dotEl).fontSize);
+      const x = r.left + r.width / 2, y = r.top + fs * .13, r0 = fs * .095;
+      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
+      const g = smooth(.05, .52, p), lift = smooth(.68, 1, p);
+      if (lift <= 0) portal.style.clipPath = `circle(${(r0 + (far - r0) * g * g).toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+      else { const rr = (1 - lift) * 56; portal.style.clipPath = `inset(0 0 ${(lift * 100).toFixed(2)}% 0 round 0 0 ${rr.toFixed(1)}px ${rr.toFixed(1)}px)`; }
+      portal.style.setProperty('--lbl', (smooth(.42, .58, p) * (1 - smooth(.72, .9, p))).toFixed(3));
+    });
+  }
+  queueScroll();
+})();
+
 /* ================= THÈMES =================
    Nuit · Papier · Braise · Aube, tirés de la charte « yanıs. ». Le choix est gardé d'une visite à l'autre. */
 (() => {
