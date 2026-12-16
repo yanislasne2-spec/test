@@ -285,7 +285,7 @@ function renderGallery() {
 if (HOME) {
   /* ---------- accueil : nom lettre par lettre ---------- */
   $$('[data-split]').forEach((el, li) => {
-    el.innerHTML = [...el.textContent].map((c, i) => `<span class="ch" style="--i:${i + li * 5}">${esc(c)}</span>`).join('');
+    el.innerHTML = [...el.textContent].map((c, i) => `<span class="ch${c === 'ı' ? ' wm-i' : ''}" style="--i:${i + li * 5}">${esc(c)}</span>`).join('');
   });
 
   /* ---------- diaporama plein écran ---------- */
@@ -467,17 +467,17 @@ const fineP = matchMedia('(hover: hover) and (pointer: fine)').matches;
 (() => {
   const hero = $('#hero'), chars = $$('.hero-name .ch');
   if (!hero || !chars.length || reduce) return;
-  const st = chars.map(() => ({ w: 800, d: 125, tw: 800, td: 125 }));
+  const st = chars.map(() => ({ w: 800, d: 100, tw: 800, td: 100 }));
   let mx = null, my = null, raf = 0;
   const loop = () => {
     let moving = false;
     chars.forEach((c, i) => {
       const s = st[i];
-      if (mx == null) { s.tw = 800; s.td = 125; }
+      if (mx == null) { s.tw = 800; s.td = 100; }
       else {
         const r = c.getBoundingClientRect(), dx = r.left + r.width / 2 - mx, dy = r.top + r.height / 2 - my;
         const k = Math.max(0, 1 - Math.hypot(dx, dy) / 340);
-        s.tw = 800 - k * 600; s.td = 125 - k * 45;
+        s.tw = 800 - k * 600; s.td = 100 - k * 25;
       }
       s.w += (s.tw - s.w) * .16; s.d += (s.td - s.d) * .16;
       if (Math.abs(s.tw - s.w) > .5 || Math.abs(s.td - s.d) > .2) moving = true;
@@ -503,7 +503,7 @@ const fineP = matchMedia('(hover: hover) and (pointer: fine)').matches;
 /* 3. titres qui se décodent lettre par lettre à leur apparition */
 (() => {
   if (reduce) return;
-  const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/&%';
+  const GLYPHS = 'abcdefghijklmnopqrstuvwxyz0123456789•';
   const scramble = el => {
     const final = el.textContent, n = final.length, t0 = performance.now(), dur = 650 + n * 45;
     const step = now => {
