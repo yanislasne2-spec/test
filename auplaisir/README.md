@@ -1,4 +1,6 @@
-# Au Plaisir · au-plaisir-restaurant.fr
+# Au Plaisir · aperçu sur yanislasne.fr/auplaisir
+
+Pour passer sur au-plaisir-restaurant.fr : retirer la balise `robots noindex` et remettre les URL `og:` sur le domaine du restaurant.
 
 Nouvelle version du site du restaurant Au Plaisir (2 rue du Marronnier, 18130 Raymond).
 Site statique sans build : `index.html`, `style.css`, `script.js`, photos dans `img/`.
