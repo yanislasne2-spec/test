@@ -385,3 +385,38 @@ html.pt-enter .pt .pt-label{opacity:1;transform:none;transition:none}
 .th[data-theme="aube"]{--sw:linear-gradient(135deg, #ff4d5a, #ff8a92 55%, #ffd3d6)}
 .th-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:640px){ .themes{gap:6px;padding:0 9px} .th{width:13px;height:13px} }
+
+/* ================= TRANSITIONS VERTICALES =================
+   Activées par app.js (classe .sheets sur <html>), jamais si l'utilisateur limite les animations.
+   1. le point du i s'ouvre en plein écran puis se lève comme un rideau (accueil → sélection)
+   2. chaque section est une feuille qui glisse sur la précédente, qui recule et s'assombrit
+   3. séries en colonnes décalées · 4. photos dévoilées de bas en haut · 5. pied de page révélé, le point tombe */
+.sheets main > section,.sheets main > #gallery-sections{position:sticky;top:var(--stick,0px);
+  background:radial-gradient(circle, var(--dot) 1.2px, transparent 1.7px) 0 0/22px 22px fixed, var(--bg-fill) fixed, var(--ink);
+  border-radius:var(--rad,0px) var(--rad,0px) 0 0;box-shadow:0 -40px 80px -30px rgba(0,0,0,var(--lift,0))}
+.sheets main > section::after,.sheets main > #gallery-sections::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;
+  border-radius:inherit;background:var(--shade-c,#000);opacity:var(--shade,0)}
+html[data-theme="papier"].sheets,html[data-theme="aube"].sheets{--shade-c:#0a0909}
+.sheets .hero{background:var(--ink)}
+/* le halo du curseur passe au-dessus des feuilles */
+.sheets .dots-glow{z-index:2;mix-blend-mode:screen}
+html[data-theme="papier"] .dots-glow,html[data-theme="aube"] .dots-glow{mix-blend-mode:normal}
+
+/* 1. le point qui s'ouvre */
+.portal{position:fixed;inset:0;z-index:95;pointer-events:none;visibility:hidden;background:#ff4d5a;color:#0a0909;
+  display:grid;place-items:center;will-change:clip-path}
+.portal-in{display:flex;flex-direction:column;align-items:center;gap:10px;opacity:var(--lbl,0);transform:translateY(calc((1 - var(--lbl,0)) * 24px))}
+.portal-k{font-family:var(--mono);font-size:13px;letter-spacing:.3em;text-transform:uppercase}
+.portal-n{font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(48px,9vw,150px);line-height:1;letter-spacing:-.02em}
+
+/* 5. pied de page : révélé sous le site, wordmark géant */
+.foot{flex-direction:column;justify-content:space-between;gap:24px;min-height:100svh;overflow:hidden;
+  padding-top:clamp(28px,5vw,56px);background:radial-gradient(circle, var(--dot) 1.2px, transparent 1.7px) 0 0/22px 22px fixed, var(--bg-fill) fixed, var(--ink)}
+.sheets .foot{position:sticky;bottom:0;z-index:0;border-top:0}
+.foot-tag{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent-2)}
+.foot-wm{font-family:var(--display);font-weight:800;font-variation-settings:"wdth" 100;letter-spacing:-.06em;line-height:.8;
+  font-size:clamp(120px,31vw,620px);color:var(--paper);margin:auto 0 0 -.05em;padding-bottom:.2em;white-space:nowrap;
+  translate:0 var(--wm-y,0px);--dot-top:.035em}
+.foot-wm .wm-i::after{transform:translateY(var(--drop,0px)) scale(var(--squash-x,1), var(--squash-y,1));transform-origin:50% 100%}
+.foot-row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:640px){ .foot{min-height:72svh} }
