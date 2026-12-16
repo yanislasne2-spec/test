@@ -607,5 +607,34 @@ if (!HOME) addEventListener('hashchange', () => { renderGallery(); renderSeries(
 runLoader();
 queueScroll();
 
+/* ================= THÈMES =================
+   Nuit · Papier · Braise · Aube, tirés de la charte « yanıs. ». Le choix est gardé d'une visite à l'autre. */
+(() => {
+  const THEMES = [
+    { id: 'nuit',   name: 'Nuit',   color: '#0a0909' },
+    { id: 'papier', name: 'Papier', color: '#f3eeee' },
+    { id: 'braise', name: 'Braise', color: '#0a0909' },
+    { id: 'aube',   name: 'Aube',   color: '#ff4d5a' }
+  ];
+  const root = document.documentElement, hud = $('.hud');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const current = () => THEMES.find(t => t.id === root.dataset.theme) || THEMES[0];
+  const apply = (id, save) => {
+    const t = THEMES.find(x => x.id === id) || THEMES[0];
+    if (t.id === 'nuit') delete root.dataset.theme; else root.dataset.theme = t.id;
+    if (meta) meta.setAttribute('content', t.color);
+    if (save) { try { localStorage.setItem('yl:theme', t.id); } catch (e) {} }
+    $$('.th').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.theme === t.id)));
+  };
+  if (hud) {
+    const box = document.createElement('div');
+    box.className = 'themes'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Thème du site');
+    box.innerHTML = THEMES.map(t => `<button class="th" data-theme="${t.id}" aria-pressed="false" title="Thème ${t.name}"><span class="th-label">Thème ${t.name}</span></button>`).join('');
+    hud.prepend(box);
+    box.addEventListener('click', e => { const b = e.target.closest('.th'); if (b) apply(b.dataset.theme, true); });
+  }
+  apply(current().id, false);
+})();
+
 window.YL = { sound };
 })();
